@@ -29,12 +29,19 @@ $flash = $pricing['flash'];
 
 $maxQty = (int) ($p['max_order_qty'] ?: 99);
 $minQty = max(1, (int) $p['min_order_qty']);
-$info = array_filter([
-    'description'        => [__('description'), $p['description'] ?: $p['short_description']],
-    'usage_instructions' => [__('usage_instructions'), $p['usage_instructions'] ?? null],
-    'indications'        => [__('indications'), $p['indications']],
-    'side_effects'       => [__('side_effects'), $p['side_effects']],
-], static fn($x) => trim((string) $x[1]) !== '');
+// fields of the product's type (Admin → Product types): short ones in a "Specifications" table, long ones as sections.
+// Generic name, strength, dosage form and pack size are already shown at the top.
+$typeRows = isset($p['id'], $p['product_type']) ? ProductType::display($p, ['generic_name', 'strength', 'dosage_form', 'pack_size']) : [];
+$specs = array_filter($typeRows, static fn($r) => !$r[2]);
+$info = array_filter(['description' => [__('description'), $p['description'] ?: $p['short_description']]], static fn($x) => trim((string) $x[1]) !== '');
+if ($specs) {
+    $info['specs'] = [__('pt_specifications'), ''];
+}
+foreach ($typeRows as $k => [$label, $text, $long]) {
+    if ($long) {
+        $info[$k] = [$label, $text];
+    }
+}
 
 $avg = (float) $p['rating_avg'];
 $stars = static function (float $r): string {
@@ -66,11 +73,20 @@ $err = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedbac
         <div class="sb-gallery">
             <div class="sb-gallery-main">
                 <span class="sb-off sb-off-lg<?= $flash ? ' sb-off-flash' : '' ?>" data-pd-offbadge <?= $pricing['off'] > 0 ? '' : 'hidden' ?>><?= $pricing['off'] > 0 ? e(__('pct_off', ['n' => num($pricing['off'])])) : '' ?></span>
+                <?php if ($pricing['off'] < 1 && Promo::freeShipFor($p)): ?><span class="sb-off sb-off-lg sb-off-ship"><i class="bi bi-truck"></i> <?= e(__('coupon_free_shipping')) ?></span><?php endif; ?>
                 <button type="button" class="sb-wish sb-wish-lg<?= $isWished ? ' on' : '' ?>" data-wish="<?= (int) $p['id'] ?>" aria-pressed="<?= $isWished ? 'true' : 'false' ?>" aria-label="<?= e(__('wishlist')) ?>">
                     <i class="bi <?= $isWished ? 'bi-heart-fill' : 'bi-heart' ?>"></i>
                 </button>
                 <?php if ($images): ?>
-                    <img src="<?= e(url($images[0]['path'])) ?>" alt="<?= e($images[0]['alt'] ?: $name) ?>" id="pdMainImg" fetchpriority="high">
+                    <div class="sb-zoom" data-zoom>
+                        <img src="<?= e(url($images[0]['path'])) ?>" alt="<?= e($images[0]['alt'] ?: $name) ?>" id="pdMainImg" fetchpriority="high">
+                    </div>
+                    <?php if (count($images) > 1): ?>
+                        <button type="button" class="sb-gal-nav prev" data-gallery-step="-1" aria-label="<?= e(__('previous')) ?>"><i class="bi bi-chevron-left"></i></button>
+                        <button type="button" class="sb-gal-nav next" data-gallery-step="1" aria-label="<?= e(__('next')) ?>"><i class="bi bi-chevron-right"></i></button>
+                        <span class="sb-gal-count" data-gallery-count><?= e(num(1)) ?>/<?= e(num(count($images))) ?></span>
+                    <?php endif; ?>
+                    <button type="button" class="sb-gal-full" data-gallery-open aria-label="<?= e(__('pg_full_view')) ?>" title="<?= e(__('pg_full_view')) ?>"><i class="bi bi-arrows-fullscreen"></i></button>
                 <?php else: ?>
                     <i class="bi bi-capsule sb-gallery-ph"></i>
                 <?php endif; ?>
@@ -78,11 +94,21 @@ $err = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedbac
             <?php if (count($images) > 1): ?>
                 <div class="sb-thumbs" role="list">
                     <?php foreach ($images as $i => $img): ?>
-                        <button type="button" class="<?= $i === 0 ? 'active' : '' ?>" data-gallery-thumb="<?= e(url($img['path'])) ?>" data-alt="<?= e($img['alt'] ?: $name) ?>" aria-label="<?= e(__('image')) ?> <?= e(num($i + 1)) ?>">
+                        <button type="button" role="listitem" class="<?= $i === 0 ? 'active' : '' ?>" data-gallery-thumb="<?= e(url($img['path'])) ?>" data-alt="<?= e($img['alt'] ?: $name) ?>" aria-label="<?= e(__('image')) ?> <?= e(num($i + 1)) ?>"<?= $i === 0 ? ' aria-current="true"' : '' ?>>
                             <img src="<?= e(url($img['path'])) ?>" alt="" loading="lazy">
                         </button>
                     <?php endforeach; ?>
                 </div>
+            <?php endif; ?>
+            <?php if ($images): ?>
+                <dialog class="sb-lightbox" data-lightbox aria-label="<?= e($name) ?>">
+                    <button type="button" class="sb-lb-close" data-lightbox-close aria-label="<?= e(__('close')) ?>"><i class="bi bi-x-lg"></i></button>
+                    <?php if (count($images) > 1): ?>
+                        <button type="button" class="sb-gal-nav prev" data-gallery-step="-1" aria-label="<?= e(__('previous')) ?>"><i class="bi bi-chevron-left"></i></button>
+                        <button type="button" class="sb-gal-nav next" data-gallery-step="1" aria-label="<?= e(__('next')) ?>"><i class="bi bi-chevron-right"></i></button>
+                    <?php endif; ?>
+                    <img src="" alt="" data-lightbox-img>
+                </dialog>
             <?php endif; ?>
         </div>
 
@@ -124,7 +150,14 @@ $err = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedbac
                     <i class="bi bi-tag-fill"></i>
                     <span><b><?= e(Promo::label($po)) ?></b> · <?= e(Promo::title($po)) ?><?php if ($po['ends_at']): ?> <small class="text-muted">(<?= e(__('offer_until', ['date' => dt($po['ends_at'], 'd M, h:i A')])) ?>)</small><?php endif; ?></span>
                 </div>
-            <?php elseif (!empty($pricing['bogo'])): $pb = $pricing['bogo']; ?>
+            <?php endif; ?>
+            <?php if ($shipOffer = Promo::freeShipFor($p)): ?>
+                <div class="sb-pd-offer ship">
+                    <i class="bi bi-truck"></i>
+                    <span><b><?= e(Promo::label($shipOffer)) ?></b> · <?= e(Promo::title($shipOffer)) ?><?php if ($shipOffer['ends_at']): ?> <small class="text-muted">(<?= e(__('offer_until', ['date' => dt($shipOffer['ends_at'], 'd M, h:i A')])) ?>)</small><?php endif; ?></span>
+                </div>
+            <?php endif; ?>
+            <?php if (empty($pricing['offer']) && !empty($pricing['bogo'])): $pb = $pricing['bogo']; ?>
                 <div class="sb-pd-offer bogo">
                     <i class="bi bi-gift-fill"></i>
                     <span><b><?= e(Promo::label($pb)) ?></b> · <?= e(__('bogo_hint', ['n' => num((int) $pb['buy_qty'] + (int) $pb['get_qty']), 'get' => num((int) $pb['get_qty'])])) ?></span>
@@ -137,18 +170,60 @@ $err = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedbac
                 <span class="sb-save" data-pd-save <?= $pricing['off'] > 0 ? '' : 'hidden' ?>><?= e(__('you_save', ['amount' => money($pricing['mrp'] - $pricing['price'])])) ?></span>
             </div>
 
-            <?php if ($variants): ?>
-                <div class="sb-variants" role="radiogroup" aria-label="<?= e(__('variant')) ?>">
-                    <?php foreach ($variants as $v): $vp = $v['pricing']; [$vs, $vt] = $stock((int) $v['stock_qty']); ?>
-                        <label>
-                            <input type="radio" name="variant" value="<?= (int) $v['id'] ?>" <?= (int) $v['id'] === (int) $selected['id'] ? 'checked' : '' ?>
-                                   data-price="<?= e(money($vp['price'])) ?>"
-                                   data-mrp="<?= e(money($vp['mrp'])) ?>"
-                                   data-off="<?= $vp['off'] > 0 ? e(__('pct_off', ['n' => num($vp['off'])])) : '' ?>"
-                                   data-save="<?= $vp['off'] > 0 ? e(__('you_save', ['amount' => money($vp['mrp'] - $vp['price'])])) : '' ?>"
-                                   data-stock="<?= e($vs) ?>" data-stock-text="<?= e($vt) ?>">
-                            <span><?= e(tr($v['name_bn'], $v['name_en'])) ?><small><?= e(money($vp['price'])) ?></small></span>
-                        </label>
+            <?php if ($variants):
+                // Option groups (Size, Color ...) → one row of chips per group. Products without groups (or with a
+                // variant that does not fit them) show their variant names as a single group.
+                $isBn = lang() === 'bn';
+                $og = Product::optionGroups($p['variant_options'] ?? null);
+                $vOpts = [];
+                foreach ($variants as $v) {
+                    $o = $og ? Product::variantOptions($v['options'] ?? null, $og) : null;
+                    if ($o === null) {
+                        $og = [];
+                        break;
+                    }
+                    $vOpts[(int) $v['id']] = $o;
+                }
+                if (!$og) {
+                    $og = [['name_en' => __('variant'), 'name_bn' => '', 'style' => 'button', 'values' => array_map(static fn($v) => ['en' => 'v' . $v['id'], 'bn' => '', 'hex' => '', 'label' => tr($v['name_bn'], $v['name_en'])], $variants)]];
+                    $vOpts = [];
+                    foreach ($variants as $v) {
+                        $vOpts[(int) $v['id']] = ['v' . $v['id']];
+                    }
+                }
+                $sel = $vOpts[(int) $selected['id']] ?? [];
+                $vData = [];
+                foreach ($variants as $v) {
+                    $vp = $v['pricing'];
+                    [$vs, $vt] = $stock((int) $v['stock_qty']);
+                    $vData[] = ['id' => (int) $v['id'], 'o' => $vOpts[(int) $v['id']], 'price' => money($vp['price']), 'mrp' => money($vp['mrp']),
+                                'off' => $vp['off'] > 0 ? __('pct_off', ['n' => num($vp['off'])]) : '',
+                                'save' => $vp['off'] > 0 ? __('you_save', ['amount' => money($vp['mrp'] - $vp['price'])]) : '',
+                                'stock' => $vs, 'stockText' => $vt];
+                }
+                $valLabel = static fn(array $val) => $val['label'] ?? ($isBn && $val['bn'] !== '' ? $val['bn'] : $val['en']);
+                ?>
+                <div class="sb-vopts" data-vopts>
+                    <script type="application/json" data-vopts-data><?= json_encode($vData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+                    <?php foreach ($og as $gi => $g): $gName = $isBn && $g['name_bn'] !== '' ? $g['name_bn'] : $g['name_en'];
+                        $cur = '';
+                        foreach ($g['values'] as $val) {
+                            if ($val['en'] === ($sel[$gi] ?? null)) {
+                                $cur = $valLabel($val);
+                            }
+                        } ?>
+                        <div class="sb-vgroup" role="radiogroup" aria-label="<?= e($gName) ?>">
+                            <div class="sb-vgroup-head"><span><?= e($gName) ?></span><b data-vgroup-current="<?= $gi ?>"><?= e($cur) ?></b></div>
+                            <div class="sb-vchips">
+                                <?php foreach ($g['values'] as $val): $on = $val['en'] === ($sel[$gi] ?? null); ?>
+                                    <button type="button" class="sb-vchip<?= $g['style'] === 'color' ? ' is-color' : '' ?><?= $on ? ' is-on' : '' ?>" role="radio" aria-checked="<?= $on ? 'true' : 'false' ?>"
+                                            data-vg="<?= $gi ?>" data-vv="<?= e($val['en']) ?>" data-vl="<?= e($valLabel($val)) ?>" title="<?= e($valLabel($val)) ?>">
+                                        <?php if ($g['style'] === 'color'): ?><span class="sw" style="background:<?= e($val['hex'] ?: '#cccccc') ?>"></span><?php endif; ?>
+                                        <span class="lbl"><?= e($valLabel($val)) ?></span>
+                                    </button>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
@@ -187,6 +262,13 @@ $err = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedbac
             <div class="sb-feat">
                 <div><i class="bi bi-patch-check"></i> <?= e(__('feat_genuine')) ?></div>
                 <div><i class="bi bi-truck"></i> <?= e(__('feat_delivery')) ?></div>
+                <?php if (setting('cod_enabled', true)): ?>
+                    <?php if ((int) ($p['cod_available'] ?? 1)): ?>
+                        <div><i class="bi bi-cash-coin"></i> <?= e(__('feat_cod_yes')) ?></div>
+                    <?php else: ?>
+                        <div class="text-warning-emphasis"><i class="bi bi-credit-card"></i> <?= e(__('feat_cod_no')) ?></div>
+                    <?php endif; ?>
+                <?php endif; ?>
                 <div><i class="bi bi-arrow-counterclockwise"></i> <?= e(__('feat_return', ['n' => num((int) setting('return_window_days', 7))])) ?></div>
             </div>
         </div>
@@ -203,7 +285,13 @@ $err = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedbac
         <?php foreach ($info as $key => [$label, $text]): ?>
             <section id="pd-<?= e($key) ?>">
                 <h2><?= e($label) ?></h2>
-                <div class="sb-text"><?= nl2br(e($text)) ?></div>
+                <?php if ($key === 'specs'): ?>
+                    <table class="sb-specs">
+                        <?php foreach ($specs as [$sl, $sv]): ?><tr><th scope="row"><?= e($sl) ?></th><td><?= e($sv) ?></td></tr><?php endforeach; ?>
+                    </table>
+                <?php else: ?>
+                    <div class="sb-text"><?= nl2br(e($text)) ?></div>
+                <?php endif; ?>
             </section>
         <?php endforeach; ?>
     </div>

@@ -68,6 +68,13 @@ final class Reports
             'refund_status'  => $pick('refund_status', ['requested', 'approved', 'processed', 'rejected']),
             'entry_type'     => $pick('entry_type', ['income', 'expense']),
             'entry_category' => $int('entry_category'),
+            // business finance reports
+            'investor'       => $int('investor'),
+            'pay_method'     => $pick('pay_method', FinLedger::METHODS),
+            'exp_category'   => $int('exp_category'),
+            'exp_status'     => $pick('exp_status', Expense::STATUSES),
+            'cod_status'     => $pick('cod_status', CodCollection::STATUSES),
+            'account'        => $int('account'),
         ];
     }
 
@@ -883,7 +890,7 @@ final class Reports
         $rows = self::db()->fetchAll(
             "SELECT e.id, e.entry_no, e.entry_date, e.type, c.name_en, c.name_bn, e.description, e.payment_method, e.reference, e.amount
                FROM account_entries e JOIN account_categories c ON c.id = e.category_id
-              WHERE e.deleted_at IS NULL AND e.entry_date BETWEEN :f AND :t {$w} ORDER BY e.entry_date DESC, e.id DESC",
+              WHERE e.deleted_at IS NULL AND e.status = 'approved' AND e.entry_date BETWEEN :f AND :t {$w} ORDER BY e.entry_date DESC, e.id DESC",
             $p
         );
         $by = [];

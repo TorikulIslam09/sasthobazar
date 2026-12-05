@@ -20,7 +20,12 @@ $drugExpired = $v['drug_license_expiry'] && $v['drug_license_expiry'] < date('Y-
         <h1 class="h4 mb-0"><?= e($v['shop_name']) ?> <span class="badge text-bg-<?= VendorAccount::BADGES[$v['status']] ?>"><?= e(__('vs_' . $v['status'])) ?></span></h1>
         <span class="small text-muted"><?= e(VendorType::vendorLabel($v)) ?> · <?= e(__('joined')) ?> <?= e(dt($v['created_at'], 'd M Y')) ?><?= $v['approved_at'] ? ' · ' . e(__('approved_on')) . ' ' . e(dt($v['approved_at'], 'd M Y')) : '' ?></span>
     </div>
-    <?php if ($v['status'] === 'approved'): ?><a class="btn btn-outline-secondary btn-sm" href="<?= e(url('seller/' . rawurlencode($v['slug']))) ?>" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> <?= e(__('view_shop_page')) ?></a><?php endif; ?>
+    <div class="d-flex flex-wrap gap-2">
+        <?php if (!$isDeleted && !empty($v['user_id'])): ?><a class="btn btn-outline-success btn-sm" href="<?= e(url('admin/vendors/' . $id . '/id-card')) ?>"><i class="bi bi-person-vcard"></i> <?= e(__('idc_title')) ?></a><?php endif; ?>
+        <?php if (!$isDeleted && !empty($v['user_id'])): ?><?= View::partial('admin/_view_as_button', ['uid' => (int) $v['user_id'], 'label' => true]) ?><?php endif; ?>
+        <?php if (!$isDeleted && can('vendors.edit')): ?><a class="btn btn-brand btn-sm" href="<?= e(url('admin/vendors/' . $id . '/edit')) ?>"><i class="bi bi-pencil"></i> <?= e(__('edit')) ?></a><?php endif; ?>
+        <?php if ($v['status'] === 'approved'): ?><a class="btn btn-outline-secondary btn-sm" href="<?= e(url('seller/' . rawurlencode($v['slug']))) ?>" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> <?= e(__('view_shop_page')) ?></a><?php endif; ?>
+    </div>
 </div>
 
 <?php if ($isDeleted): ?>

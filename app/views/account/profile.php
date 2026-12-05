@@ -27,12 +27,12 @@ $val = static fn(string $f) => (string) ($input[$f] ?? '');
             <form method="post" action="<?= e(url('account/profile')) ?>" enctype="multipart/form-data" novalidate>
                 <?= csrf_field() ?>
                 <div class="d-flex align-items-center gap-3 mb-3">
-                    <span class="sb-avatar sb-avatar-lg">
+                    <span class="sb-avatar sb-avatar-lg" data-img-preview-for="avatar">
                         <?php if ($user['avatar']): ?><img src="<?= e(url($user['avatar'])) ?>" alt=""><?php else: ?><i class="bi bi-person"></i><?php endif; ?>
                     </span>
                     <div class="min-w-0">
                         <label class="form-label mb-1" for="avatar"><?= e(__('profile_photo')) ?></label>
-                        <input class="<?= $cls('avatar') ?> form-control-sm" type="file" id="avatar" name="avatar" accept="image/jpeg,image/png,image/webp">
+                        <input class="<?= $cls('avatar') ?> form-control-sm" type="file" id="avatar" name="avatar" accept="image/jpeg,image/png,image/webp" data-img-shrink="1200">
                         <div class="form-text"><?= e(__('avatar_rules')) ?></div>
                         <?= $err('avatar') ?>
                         <?php if ($user['avatar']): ?>
@@ -91,6 +91,7 @@ $val = static fn(string $f) => (string) ($input[$f] ?? '');
             <h2 class="h5 mb-3"><?= e(__('change_password')) ?></h2>
             <form method="post" action="<?= e(url('account/password')) ?>" novalidate>
                 <?= csrf_field() ?>
+                <input type="text" name="username" value="<?= e((string) ($user['phone'] ?: $user['email'])) ?>" autocomplete="username" hidden aria-hidden="true" tabindex="-1" readonly> <?php /* lets the browser replace its saved (old) password */ ?>
                 <div class="row g-3">
                     <div class="col-md-4">
                         <label class="form-label" for="cur"><?= e(__('current_password')) ?></label>

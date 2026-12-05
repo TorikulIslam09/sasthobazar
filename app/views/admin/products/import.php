@@ -68,6 +68,22 @@ $opt = static fn(string $k) => !empty($options[$k]) ? 'checked' : '';
     <?php endif; ?>
 <?php endif; ?>
 
+<form method="post" action="<?= e(url('admin/products/import')) ?>" enctype="multipart/form-data" class="card border-0 shadow-sm mb-3 border-start border-4 border-info">
+    <?= csrf_field() ?>
+    <div class="card-body">
+        <div class="fw-semibold mb-1"><i class="bi bi-file-earmark-zip"></i> <?= e(__('xfer_import_title')) ?></div>
+        <div class="small text-muted mb-2"><?= e(__('xfer_import_help')) ?></div>
+        <div class="row g-2 align-items-center">
+            <div class="col-md-6"><input class="form-control" type="file" name="package" accept=".zip,application/zip" required aria-label="<?= e(__('xfer_import_title')) ?>"></div>
+            <div class="col-md-3"><div class="form-check">
+                <input class="form-check-input" type="checkbox" id="pkg_dry" name="dry_run" value="1" <?= $result === null || empty($options['package']) ? 'checked' : $opt('dry_run') ?>>
+                <label class="form-check-label" for="pkg_dry"><?= e(__('import_dry_run')) ?></label></div></div>
+            <div class="col-md-3"><button class="btn btn-info w-100"><i class="bi bi-upload"></i> <?= e(__('import_start')) ?></button></div>
+        </div>
+        <div class="form-text"><?= e(__('xfer_import_limit', ['mb' => num((int) ini_get('upload_max_filesize'))])) ?></div>
+    </div>
+</form>
+
 <div class="row g-3">
     <div class="col-lg-6">
         <form method="post" action="<?= e(url('admin/products/import')) ?>" enctype="multipart/form-data" class="card border-0 shadow-sm" novalidate>

@@ -7,6 +7,38 @@ $val = static fn(string $f) => (string) ($input[$f] ?? '');
 $loc = static fn(array $r) => tr($r['name_bn'], $r['name_en']);
 ?>
 <h1 class="h4 mb-3"><i class="bi bi-shop"></i> <?= e(__('shop_profile')) ?> <span class="badge text-bg-<?= VendorAccount::BADGES[$v['status']] ?>"><?= e(__('vs_' . $v['status'])) ?></span></h1>
+
+<?php $me = User::find((int) Auth::id()); $cardReady = IdCard::ready($me); ?>
+<form method="post" action="<?= e(url('vendor-panel/id-card')) ?>" enctype="multipart/form-data" class="card border-0 shadow-sm mb-3 overflow-hidden" id="idcard" novalidate>
+    <?= csrf_field() ?>
+    <div class="card-body d-flex flex-wrap align-items-center gap-3" style="background: linear-gradient(110deg, #fdecef, #e6f5f3 45%, #ffffff 80%)">
+        <span class="rounded-circle overflow-hidden d-inline-grid flex-shrink-0 bg-light border text-secondary" style="width:64px;height:64px;place-items:center;font-size:28px;box-shadow:0 0 0 3px #fff, 0 0 0 5px #e11d48" data-img-preview-for="idc_avatar">
+            <?php if (!empty($me['avatar'])): ?><img src="<?= e(url($me['avatar'])) ?>" alt="" style="width:100%;height:100%;object-fit:cover"><?php else: ?><i class="bi bi-person"></i><?php endif; ?>
+        </span>
+        <div class="flex-grow-1" style="min-width: 240px">
+            <div class="fw-semibold"><i class="bi bi-person-vcard" style="color:#e11d48"></i> <?= e(__('idc_seller_title')) ?> <span class="badge bg-light text-secondary border ms-1"><?= e(IdCard::number($me)) ?></span></div>
+            <div class="small text-muted mb-2"><?= e(__('idc_seller_help')) ?></div>
+            <div class="row g-2 align-items-end">
+                <div class="col-sm-7">
+                    <label class="form-label small mb-1" for="idc_avatar"><?= e(__('profile_photo')) ?></label>
+                    <input class="form-control form-control-sm<?= isset($errors['avatar']) ? ' is-invalid' : '' ?>" type="file" id="idc_avatar" name="avatar" accept="image/jpeg,image/png,image/webp" data-img-shrink="1200">
+                    <?= View::partial('partials/field_error', ['errors' => $errors, 'field' => 'avatar']) ?>
+                </div>
+                <div class="col-sm-5">
+                    <label class="form-label small mb-1" for="idc_blood"><?= e(__('blood_group')) ?></label>
+                    <select class="form-select form-select-sm" id="idc_blood" name="blood_group">
+                        <option value=""><?= e(__('idc_blood_unknown')) ?></option>
+                        <?php foreach (IdCard::BLOOD_GROUPS as $bg): ?><option value="<?= e($bg) ?>" <?= ($me['blood_group'] ?? '') === $bg ? 'selected' : '' ?>><?= e($bg) ?></option><?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="d-flex flex-column gap-2">
+            <button class="btn btn-sm btn-brand"><i class="bi bi-check2"></i> <?= e(__('save')) ?></button>
+            <?php if ($cardReady): ?><a class="btn btn-sm btn-success" href="<?= e(url('vendor-panel/id-card')) ?>"><i class="bi bi-person-vcard"></i> <?= e(__('idc_open')) ?></a><?php endif; ?>
+        </div>
+    </div>
+</form>
 <div class="row g-3">
     <div class="col-lg-5">
         <div class="card border-0 shadow-sm mb-3">

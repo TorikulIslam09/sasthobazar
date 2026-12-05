@@ -87,6 +87,12 @@ class AdminOfferController extends Controller
         Helpers::clearOld();
     }
 
+    /** GET admin/offers/lookup/products?q= - product search for the offer's product table. */
+    public function lookupProducts(): void
+    {
+        $this->json(OfferForm::searchProducts(Helpers::str('q')));
+    }
+
     public function store(): void
     {
         [$data, $banner] = $this->validated(null, 'admin/offers/create');

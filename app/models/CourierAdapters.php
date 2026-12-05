@@ -58,12 +58,30 @@ final class CourierPathao extends CourierBase
         'assigned_for_delivery' => 'out_for_delivery', 'delivered' => 'delivered', 'partial_delivery' => 'partial_delivered',
         'delivery_failed' => 'failed', 'on_hold' => 'on_hold', 'return' => 'returning', 'returned' => 'returned',
         'paid_return' => 'returned', 'exchanged' => 'delivered',
+        'return_id_created' => 'returning', 'return_in_transit' => 'returning', 'returned_to_merchant' => 'returned',
+        'cancelled' => 'cancelled', 'pickup_canceled' => 'cancelled',
     ];
 
     public function configured(): bool
     {
-        return $this->cfg('client_id') !== '' && (string) $this->courier['api_secret'] !== '' && $this->cfg('username') !== ''
-            && $this->cfg('password') !== '' && $this->cfg('store_id') !== '';
+        return $this->missing() === [];
+    }
+
+    public function missing(): array
+    {
+        $m = [];
+        foreach (['client_id' => 'cfg_client_id', 'username' => 'cfg_username', 'password' => 'cfg_password', 'store_id' => 'cfg_store_id'] as $k => $label) {
+            if ($this->cfg($k) === '') {
+                $m[] = __($label);
+            }
+        }
+        if ((string) $this->courier['api_secret'] === '') {
+            array_splice($m, 1, 0, [__('cfg_client_secret')]);
+        }
+        if ($this->base() === '') {
+            $m[] = __('api_base_url');
+        }
+        return $m;
     }
 
     /** Pathao status text / event ("order.pickup-requested", "Pickup Requested") → our status. */
@@ -83,21 +101,37 @@ final class CourierPathao extends CourierBase
         return STORAGE_PATH . '/private/cache/pathao-token-' . (int) $this->courier['id'] . '.json';
     }
 
-    /** Access token, reused until 5 minutes before it expires (Pathao tokens last days). */
+    /**
+     * Access token, reused until 5 minutes before it expires (Pathao tokens last days).
+     * When it runs out: first the saved refresh token (grant_type=refresh_token), then a full login with
+     * email + password (grant_type=password). The token pair is cached in storage/private (not web-readable).
+     */
     private function token(bool $fresh = false): string
     {
         $file = $this->tokenFile();
         $sig = hash('sha256', $this->base() . '|' . $this->cfg('client_id') . '|' . $this->cfg('username'));
-        if (!$fresh && is_file($file)) {
-            $c = json_decode((string) @file_get_contents($file), true);
-            if (is_array($c) && ($c['sig'] ?? '') === $sig && ($c['expires'] ?? 0) > time() + 300 && !empty($c['token'])) {
-                return (string) $c['token'];
+        $c = is_file($file) ? json_decode((string) @file_get_contents($file), true) : null;
+        $c = is_array($c) && ($c['sig'] ?? '') === $sig ? $c : null;
+        if (!$fresh && $c && ($c['expires'] ?? 0) > time() + 300 && !empty($c['token'])) {
+            return (string) $c['token'];
+        }
+        $r = [];
+        if ($c && !empty($c['refresh'])) {
+            try {
+                $r = $this->http('POST', $this->base() . '/aladdin/api/v1/issue-token', [], [
+                    'client_id' => $this->cfg('client_id'), 'client_secret' => (string) $this->courier['api_secret'],
+                    'grant_type' => 'refresh_token', 'refresh_token' => (string) $c['refresh'],
+                ]);
+            } catch (Throwable) {
+                $r = []; // refresh token expired / revoked: log in again below
             }
         }
-        $r = $this->http('POST', $this->base() . '/aladdin/api/v1/issue-token', [], [
-            'client_id' => $this->cfg('client_id'), 'client_secret' => (string) $this->courier['api_secret'],
-            'username' => $this->cfg('username'), 'password' => $this->cfg('password'), 'grant_type' => 'password',
-        ]);
+        if (empty($r['access_token'])) {
+            $r = $this->http('POST', $this->base() . '/aladdin/api/v1/issue-token', [], [
+                'client_id' => $this->cfg('client_id'), 'client_secret' => (string) $this->courier['api_secret'],
+                'username' => $this->cfg('username'), 'password' => $this->cfg('password'), 'grant_type' => 'password',
+            ]);
+        }
         $token = (string) ($r['access_token'] ?? '');
         if ($token === '') {
             throw new OrderException(__('courier_api_error', ['courier' => $this->courier['name'], 'msg' => 'login failed (check client id / secret / email / password)']));
@@ -105,22 +139,43 @@ final class CourierPathao extends CourierBase
         if (!is_dir(dirname($file))) {
             @mkdir(dirname($file), 0770, true);
         }
-        @file_put_contents($file, json_encode(['token' => $token, 'expires' => time() + max(600, (int) ($r['expires_in'] ?? 3600)), 'sig' => $sig]), LOCK_EX);
+        @file_put_contents($file, json_encode([
+            'token'   => $token,
+            'refresh' => (string) ($r['refresh_token'] ?? ($c['refresh'] ?? '')),
+            'expires' => time() + max(600, (int) ($r['expires_in'] ?? 3600)),
+            'sig'     => $sig,
+        ]), LOCK_EX);
         @chmod($file, 0600);
         return $token;
     }
 
-    /** Authorised API call; logs in again once if the saved token was rejected. */
+    /**
+     * Authorised API call; logs in again once if the saved token was rejected (HTTP 401, or Pathao's "Unauthorized!" answer).
+     * Pathao sometimes answers an error with HTTP 200 ({"error": true, "message": ...}): that is treated as a failure too.
+     */
     private function api(string $method, string $path, ?array $body = null): array
     {
+        $call = fn(bool $fresh) => $this->http($method, $this->base() . $path, ['Authorization: Bearer ' . $this->token($fresh)], $body);
         try {
-            return $this->http($method, $this->base() . $path, ['Authorization: Bearer ' . $this->token()], $body);
+            $r = $call(false);
+            if ($this->isError($r) && str_contains(strtolower((string) ($r['message'] ?? '')), 'unauth')) {
+                $r = $call(true);
+            }
         } catch (OrderException $e) {
-            if (!str_contains(strtolower($e->getMessage()), 'unauth') && !str_contains($e->getMessage(), '401')) {
+            if ($this->lastStatus !== 401) {
                 throw $e;
             }
-            return $this->http($method, $this->base() . $path, ['Authorization: Bearer ' . $this->token(true)], $body);
+            $r = $call(true);
         }
+        if ($this->isError($r)) {
+            throw new OrderException(__('courier_api_error', ['courier' => $this->courier['name'], 'msg' => self::errorText($r)]));
+        }
+        return $r;
+    }
+
+    private function isError(array $r): bool
+    {
+        return ($r['error'] ?? false) === true || ($r['type'] ?? '') === 'error';
     }
 
     /** Admin "Test connection": logs in and returns the merchant's stores [id, name, address]. */
@@ -136,22 +191,76 @@ final class CourierPathao extends CourierBase
         return $out;
     }
 
+    /** Pathao's city list [id => name] (used by the connection test to prove the API works end to end). */
+    public function cities(): array
+    {
+        $r = $this->api('GET', '/aladdin/api/v1/city-list');
+        $out = [];
+        foreach ((array) ($r['data']['data'] ?? []) as $c) {
+            if (isset($c['city_id'])) {
+                $out[(int) $c['city_id']] = (string) ($c['city_name'] ?? '');
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Check an order against Pathao's rules BEFORE sending it, so staff get a clear reason (in our language)
+     * instead of a rejected API call. Returns the cleaned values.
+     * Pathao: name 3-100 chars, phone 01XXXXXXXXX (11 digits), address 10-220 chars, weight 0.5-10 kg, quantity >= 1.
+     * City / zone / area are optional: Pathao detects them from the full address (proved by real bookings).
+     */
+    private function validatePayload(array $p): array
+    {
+        $errors = [];
+        $name = trim(preg_replace('/\s+/u', ' ', (string) $p['recipient_name']));
+        if (mb_strlen($name) < 3) {
+            $errors[] = __('pathao_v_name');
+        }
+        $phone = Auth::normalizePhone(bn_to_en_digits((string) $p['recipient_phone']));
+        if (!preg_match('/^01[3-9]\d{8}$/', $phone)) {
+            $errors[] = __('pathao_v_phone', ['phone' => (string) $p['recipient_phone']]);
+        }
+        $address = trim(preg_replace('/\s+/u', ' ', (string) $p['address']), " ,");
+        if ($p['postcode'] !== '' && !str_contains($address, (string) $p['postcode'])) {
+            $address .= ' - ' . $p['postcode'];
+        }
+        if (mb_strlen($address) < 10) {
+            $errors[] = __('pathao_v_address');
+        }
+        $weight = (float) $p['weight_kg'];
+        if ($weight > 10) {
+            $errors[] = __('pathao_v_weight', ['kg' => $weight]);
+        }
+        if ((int) $p['items'] < 1) {
+            $errors[] = __('pathao_v_items');
+        }
+        if ((float) $p['cod_amount'] < 0) {
+            $errors[] = __('pathao_v_amount');
+        }
+        if ($errors) {
+            throw new OrderException(__('courier_api_error', ['courier' => $this->courier['name'], 'msg' => implode(' ', $errors)]));
+        }
+        return ['name' => mb_substr($name, 0, 100), 'phone' => $phone, 'address' => mb_substr($address, 0, 220), 'weight' => max(0.5, $weight)];
+    }
+
     protected function realCreate(array $p): array
     {
+        $v = $this->validatePayload($p);
         $body = [
             'store_id'            => (int) $this->cfg('store_id'),
             'merchant_order_id'   => $p['invoice'],
-            'recipient_name'      => mb_substr($p['recipient_name'], 0, 100),
-            'recipient_phone'     => $p['recipient_phone'],
+            'recipient_name'      => $v['name'],
+            'recipient_phone'     => $v['phone'],
             // full address: Pathao detects city / zone / area from it
-            'recipient_address'   => mb_substr($p['address'] . ($p['postcode'] !== '' ? ' - ' . $p['postcode'] : ''), 0, 220),
+            'recipient_address'   => $v['address'],
             'delivery_type'       => $p['express'] ? 12 : 48,
             'item_type'           => 2, // parcel
             'special_instruction' => $p['note'],
             'item_quantity'       => $p['items'],
-            'item_weight'         => $p['weight_kg'],
-            'amount_to_collect'   => (int) round($p['cod_amount']),
-            'item_description'    => $p['description'],
+            'item_weight'         => $v['weight'],
+            'amount_to_collect'   => (int) round((float) $p['cod_amount']),
+            'item_description'    => mb_substr((string) $p['description'], 0, 250),
         ];
         if ($this->cfg('default_city_id') !== '' && $this->cfg('default_zone_id') !== '') { // only when the admin fills them in
             $body['recipient_city'] = (int) $this->cfg('default_city_id');
@@ -160,14 +269,27 @@ final class CourierPathao extends CourierBase
         $r = $this->api('POST', '/aladdin/api/v1/orders', $body);
         $d = $r['data'] ?? [];
         if (empty($d['consignment_id'])) {
-            throw new OrderException(__('courier_api_error', ['courier' => $this->courier['name'], 'msg' => (string) ($r['message'] ?? 'no consignment id')]));
+            throw new OrderException(__('courier_api_error', ['courier' => $this->courier['name'], 'msg' => self::errorText($r) ?: 'no consignment id']));
         }
         return ['tracking_no' => (string) $d['consignment_id'], 'consignment_id' => (string) $d['consignment_id'], 'fee' => (float) ($d['delivery_fee'] ?? 0), 'raw' => $r];
     }
 
+    /**
+     * PUT /aladdin/api/v1/orders/{consignment}/cancel - works while the parcel is not picked up yet
+     * (tested on Pathao's sandbox: answer "Order Cancelled Successfully", status becomes Pickup_Cancelled).
+     * Pathao refuses later ("please contact cx to cancel order"): then nothing changes here and staff see why.
+     */
     protected function realCancel(string $consignment, string $tracking): bool
     {
-        return false; // Pathao: cancel from the merchant panel
+        try {
+            $r = $this->api('PUT', '/aladdin/api/v1/orders/' . rawurlencode($consignment) . '/cancel');
+        } catch (OrderException $e) {
+            throw new OrderException(__('pathao_cancel_refused', ['tracking' => $consignment, 'msg' => $e->getMessage()]));
+        }
+        if (($r['type'] ?? '') !== 'success' && empty($r['data'])) {
+            throw new OrderException(__('pathao_cancel_refused', ['tracking' => $consignment, 'msg' => self::errorText($r)]));
+        }
+        return true;
     }
 
     protected function realTrack(string $consignment, string $tracking): ?array

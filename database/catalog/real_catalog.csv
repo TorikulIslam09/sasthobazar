@@ -1,0 +1,148 @@
+﻿sku,name_en,generic_name,strength,dosage_form,pack_size,unit,brand,category,product_type,requires_prescription,status,price,images,short_description
+RX-NAPA500,Napa 500 mg Tablet,Paracetamol,500 mg,Tablet,10 tablets,strip,Beximco Pharma,pain-fever-relief,otc,0,draft,,RX-NAPA500.jpg,Paracetamol · 500 mg · Tablet
+RX-NAPAEXTRA,Napa Extra Tablet,Paracetamol + Caffeine,500 mg + 65 mg,Tablet,10 tablets,strip,Beximco Pharma,pain-fever-relief,otc,0,draft,,RX-NAPAEXTRA.jpg,Paracetamol + Caffeine · 500 mg + 65 mg · Tablet
+RX-NAPAEXTEND,Napa Extend 665 mg Tablet,Paracetamol (extended release),665 mg,Tablet,10 tablets,strip,Beximco Pharma,pain-fever-relief,otc,0,draft,,RX-NAPAEXTEND.jpg,Paracetamol (extended release) · 665 mg · Tablet
+RX-ACE500,Ace 500 mg Tablet,Paracetamol,500 mg,Tablet,10 tablets,strip,Square Pharmaceuticals,pain-fever-relief,otc,0,draft,,RX-ACE500.jpg,Paracetamol · 500 mg · Tablet
+RX-NAPASYR,Napa Syrup 120 mg/5 ml,Paracetamol,120 mg/5 ml,Syrup,60 ml,bottle,Beximco Pharma,pain-fever-relief,otc,0,draft,,RX-NAPASYR.jpg,Paracetamol · 120 mg/5 ml · Syrup
+RX-TUFNIL,Tufnil 200 mg Tablet,Tolfenamic Acid,200 mg,Tablet,10 tablets,strip,Eskayef Pharmaceuticals,pain-fever-relief,medicine,1,draft,,RX-TUFNIL.jpg,Tolfenamic Acid · 200 mg · Tablet
+RX-ROLAC10,Rolac 10 mg Tablet,Ketorolac Tromethamine,10 mg,Tablet,10 tablets,strip,Renata Limited,pain-fever-relief,medicine,1,draft,,RX-ROLAC10.jpg,Ketorolac Tromethamine · 10 mg · Tablet
+RX-FEXO120,Fexo 120 mg Tablet,Fexofenadine Hydrochloride,120 mg,Tablet,10 tablets,strip,Square Pharmaceuticals,cold-cough-allergy,otc,0,draft,,RX-FEXO120.jpg,Fexofenadine Hydrochloride · 120 mg · Tablet
+RX-FEXO180,Fexo 180 mg Tablet,Fexofenadine Hydrochloride,180 mg,Tablet,10 tablets,strip,Square Pharmaceuticals,cold-cough-allergy,otc,0,draft,,RX-FEXO180.jpg,Fexofenadine Hydrochloride · 180 mg · Tablet
+RX-ALATROL,Alatrol 10 mg Tablet,Cetirizine Hydrochloride,10 mg,Tablet,10 tablets,strip,Square Pharmaceuticals,cold-cough-allergy,otc,0,draft,,RX-ALATROL.jpg,Cetirizine Hydrochloride · 10 mg · Tablet
+RX-MONAS10,Monas 10 mg Tablet,Montelukast,10 mg,Tablet,10 tablets,strip,ACME Laboratories,cold-cough-allergy,medicine,1,draft,,RX-MONAS10.jpg,Montelukast · 10 mg · Tablet
+RX-TOFEN,Tofen 1 mg Tablet,Ketotifen,1 mg,Tablet,10 tablets,strip,Beximco Pharma,cold-cough-allergy,medicine,1,draft,,RX-TOFEN.jpg,Ketotifen · 1 mg · Tablet
+RX-SECLO20,Seclo 20 mg Capsule,Omeprazole,20 mg,Capsule,10 capsules,strip,Square Pharmaceuticals,digestive-gastrointestinal,medicine,1,draft,,RX-SECLO20.jpg,Omeprazole · 20 mg · Capsule
+RX-SERGEL20,Sergel 20 mg Capsule,Esomeprazole,20 mg,Capsule,10 capsules,strip,Healthcare Pharmaceuticals,digestive-gastrointestinal,medicine,1,draft,,RX-SERGEL20.jpg,Esomeprazole · 20 mg · Capsule
+RX-MAXPRO20,Maxpro 20 mg Tablet,Esomeprazole,20 mg,Tablet,10 tablets,strip,Renata Limited,digestive-gastrointestinal,medicine,1,draft,,RX-MAXPRO20.jpg,Esomeprazole · 20 mg · Tablet
+RX-PANTONIX20,Pantonix 20 mg Tablet,Pantoprazole,20 mg,Tablet,10 tablets,strip,Incepta Pharmaceuticals,digestive-gastrointestinal,medicine,1,draft,,RX-PANTONIX20.jpg,Pantoprazole · 20 mg · Tablet
+RX-ENTACYD,Entacyd Plus Suspension,Aluminium Hydroxide + Magnesium Hydroxide + Simethicone,,Suspension,200 ml,bottle,Square Pharmaceuticals,digestive-gastrointestinal,otc,0,draft,,RX-ENTACYD.jpg,Aluminium Hydroxide + Magnesium Hydroxide + Simethicone · Suspension
+RX-FLAGYL400,Flagyl 400 mg Tablet,Metronidazole,400 mg,Tablet,10 tablets,strip,Sanofi Bangladesh,digestive-gastrointestinal,medicine,1,draft,,RX-FLAGYL400.jpg,Metronidazole · 400 mg · Tablet
+RX-ORSALINE,Orsaline-N Oral Saline,Oral Rehydration Salts,10.25 g,Powder,1 sachet,sachet,SMC Enterprise,digestive-gastrointestinal,otc,0,draft,,RX-ORSALINE.jpg,Oral Rehydration Salts · 10.25 g · Powder
+RX-ZIMAX500,Zimax 500 mg Tablet,Azithromycin,500 mg,Tablet,3 tablets,strip,Square Pharmaceuticals,antibiotics-antimicrobials,medicine,1,draft,,RX-ZIMAX500.jpg,Azithromycin · 500 mg · Tablet
+RX-AZITHROCIN500,Azithrocin 500 mg Tablet,Azithromycin,500 mg,Tablet,3 tablets,strip,Beximco Pharma,antibiotics-antimicrobials,medicine,1,draft,,RX-AZITHROCIN500.jpg,Azithromycin · 500 mg · Tablet
+RX-CIPROCIN500,Ciprocin 500 mg Tablet,Ciprofloxacin,500 mg,Tablet,10 tablets,strip,Square Pharmaceuticals,antibiotics-antimicrobials,medicine,1,draft,,RX-CIPROCIN500.jpg,Ciprofloxacin · 500 mg · Tablet
+RX-MOXACIL500,Moxacil 500 mg Capsule,Amoxicillin,500 mg,Capsule,10 capsules,strip,Square Pharmaceuticals,antibiotics-antimicrobials,medicine,1,draft,,RX-MOXACIL500.jpg,Amoxicillin · 500 mg · Capsule
+RX-CEF3,Cef-3 200 mg Capsule,Cefixime,200 mg,Capsule,6 capsules,strip,Square Pharmaceuticals,antibiotics-antimicrobials,medicine,1,draft,,RX-CEF3.jpg,Cefixime · 200 mg · Capsule
+RX-OSARTIL50,Osartil 50 mg Tablet,Losartan Potassium,50 mg,Tablet,10 tablets,strip,Incepta Pharmaceuticals,cardiovascular,medicine,1,draft,,RX-OSARTIL50.jpg,Losartan Potassium · 50 mg · Tablet
+RX-AMDOCAL5,Amdocal 5 mg Tablet,Amlodipine,5 mg,Tablet,10 tablets,strip,Beximco Pharma,cardiovascular,medicine,1,draft,,RX-AMDOCAL5.jpg,Amlodipine · 5 mg · Tablet
+RX-ATOVA10,Atova 10 mg Tablet,Atorvastatin,10 mg,Tablet,10 tablets,strip,Beximco Pharma,cardiovascular,medicine,1,draft,,RX-ATOVA10.jpg,Atorvastatin · 10 mg · Tablet
+RX-ECOSPRIN75,Ecosprin 75 mg Tablet,Aspirin,75 mg,Tablet,10 tablets,strip,ACI Limited,cardiovascular,medicine,1,draft,,RX-ECOSPRIN75.jpg,Aspirin · 75 mg · Tablet
+RX-COMET500,Comet 500 mg Tablet,Metformin Hydrochloride,500 mg,Tablet,10 tablets,strip,Square Pharmaceuticals,diabetes-care-medicines,medicine,1,draft,,RX-COMET500.jpg,Metformin Hydrochloride · 500 mg · Tablet
+RX-TRAJENTA5,Trajenta 5 mg Tablet,Linagliptin,5 mg,Tablet,10 tablets,strip,Boehringer Ingelheim,diabetes-care-medicines,medicine,1,draft,,RX-TRAJENTA5.jpg,Linagliptin · 5 mg · Tablet
+RX-MIXTARD30,Mixtard 30 Penfill 100 IU/ml,Insulin Human (30/70),100 IU/ml,Injection,3 ml,pcs,Novo Nordisk,diabetes-care-medicines,medicine,1,draft,,RX-MIXTARD30.jpg,Insulin Human (30/70) · 100 IU/ml · Injection
+RX-CIPROCINEYE,Ciprocin 0.3% Eye Drops,Ciprofloxacin,0.3%,Drops,5 ml,bottle,Square Pharmaceuticals,eye-ear-nose-throat,medicine,1,draft,,RX-CIPROCINEYE.jpg,Ciprofloxacin · 0.3% · Drops
+RX-TEARSNAT,Tears Naturale II Eye Drops,Dextran 70 + Hypromellose,,Drops,15 ml,bottle,Alcon,eye-ear-nose-throat,otc,0,draft,,RX-TEARSNAT.jpg,Dextran 70 + Hypromellose · Drops
+RX-SAVLONLIQ,Savlon Antiseptic Liquid,Chloroxylenol,,Solution,500 ml,bottle,ACI Limited,first-aid-antiseptics,otc,0,draft,,RX-SAVLONLIQ.jpg,Chloroxylenol · Solution
+RX-DETTOLLIQ,Dettol Antiseptic Liquid,Chloroxylenol,4.8%,Solution,500 ml,bottle,Reckitt,first-aid-antiseptics,otc,0,draft,,RX-DETTOLLIQ.jpg,Chloroxylenol · 4.8% · Solution
+RX-HEXISOL,Hexisol Hand Rub,Chlorhexidine Gluconate + Ethanol,,Solution,250 ml,bottle,ACI Limited,first-aid-antiseptics,otc,0,draft,,RX-HEXISOL.jpg,Chlorhexidine Gluconate + Ethanol · Solution
+RX-RIVOTRIL05,Rivotril 0.5 mg Tablet,Clonazepam,0.5 mg,Tablet,10 tablets,strip,Roche,neurology-mental-health,medicine,1,draft,,RX-RIVOTRIL05.jpg,Clonazepam · 0.5 mg · Tablet
+RX-DISOPAN05,Disopan 0.5 mg Tablet,Clonazepam,0.5 mg,Tablet,10 tablets,strip,Incepta Pharmaceuticals,neurology-mental-health,medicine,1,draft,,RX-DISOPAN05.jpg,Clonazepam · 0.5 mg · Tablet
+RX-BETNOVATEN,Betnovate-N Cream,Betamethasone + Neomycin,,Cream,20 g,tube,GSK,skin-dermatology-medicines,medicine,1,draft,,RX-BETNOVATEN.jpg,Betamethasone + Neomycin · Cream
+RX-CALBOD,Calbo-D Tablet,Calcium Carbonate + Vitamin D3,500 mg + 200 IU,Tablet,30 tablets,bottle,Square Pharmaceuticals,vitamins-minerals,otc,0,draft,,RX-CALBOD.jpg,Calcium Carbonate + Vitamin D3 · 500 mg + 200 IU · Tablet
+RX-CORALCALD,Coralcal-D Tablet,Coral Calcium + Vitamin D3,,Tablet,30 tablets,bottle,Incepta Pharmaceuticals,vitamins-minerals,otc,0,draft,,RX-CORALCALD.jpg,Coral Calcium + Vitamin D3 · Tablet
+RX-FILWELGOLD,Filwel Gold Tablet,Multivitamin & Multimineral,,Tablet,30 tablets,bottle,Square Pharmaceuticals,vitamins-minerals,otc,0,draft,,RX-FILWELGOLD.jpg,Multivitamin & Multimineral · Tablet
+RX-BEXTRAMGOLD,Bextram Gold Tablet,Multivitamin & Multimineral,,Tablet,30 tablets,bottle,Beximco Pharma,vitamins-minerals,otc,0,draft,,RX-BEXTRAMGOLD.jpg,Multivitamin & Multimineral · Tablet
+RX-CEEVIT250,Ceevit 250 mg Chewable Tablet,Vitamin C (Ascorbic Acid),250 mg,Tablet,10 tablets,strip,Square Pharmaceuticals,vitamins-minerals,otc,0,draft,,RX-CEEVIT250.jpg,Vitamin C (Ascorbic Acid) · 250 mg · Tablet
+RX-FEMICON,Femicon Oral Contraceptive Pill,Levonorgestrel + Ethinylestradiol,,Tablet,28 tablets,strip,SMC Enterprise,women-s-health,otc,0,draft,,RX-FEMICON.jpg,Levonorgestrel + Ethinylestradiol · Tablet
+RX-SAFI,Hamdard Safi Syrup,Herbal blood purifier,,Syrup,200 ml,bottle,Hamdard Laboratories,herbal-supplements,general,0,draft,,RX-SAFI.jpg,Herbal blood purifier · Syrup
+HC-BANDAID,Band-Aid Adhesive Bandages,,,,100 strips,box,Johnson & Johnson,first-aid-wound-care,general,0,draft,,HC-BANDAID.jpg,
+HC-HANSAPLAST,Hansaplast Universal Strips,,,,20 strips,box,Beiersdorf,first-aid-wound-care,general,0,draft,,HC-HANSAPLAST.jpg,
+HC-JMISYR3,JMI Disposable Syringe 3 ml,,3 ml,,1 syringe,pcs,JMI Syringes & Medical Devices,medical-consumables,device,0,draft,,HC-JMISYR3.jpg,3 ml
+HC-3M8210,3M 8210 N95 Respirator Mask,,,,1 mask,pcs,3M,personal-protection,general,0,draft,,HC-3M8210.jpg,
+HC-TYNORKNEE,Tynor Knee Cap (Pair),,,,1 pair,pair,Tynor,mobility-support,device,0,draft,,HC-TYNORKNEE.jpg,
+BB-PAMPERSM,"Pampers Baby-Dry Pants, Medium",,,,Pack,pack,P&G,baby-diapers,general,0,draft,,BB-PAMPERSM.jpg,
+BB-HUGGIESM,"Huggies Dry Pants, Medium",,,,Pack,pack,Kimberly-Clark,baby-diapers,general,0,draft,,BB-HUGGIESM.jpg,
+BB-MOLFIXM,"Molfix Baby Diaper, Medium",,,,Pack,pack,Hayat Kimya,baby-diapers,general,0,draft,,BB-MOLFIXM.jpg,
+BB-LACTOGEN1,Nestle Lactogen 1 Infant Formula,,0-6 months,Powder,350 g,pack,Nestlé,baby-food-formula,general,0,draft,,BB-LACTOGEN1.jpg,0-6 months · Powder
+BB-NANPRO1,Nestle NAN PRO 1 Infant Formula,,0-6 months,Powder,350 g,can,Nestlé,baby-food-formula,general,0,draft,,BB-NANPRO1.jpg,0-6 months · Powder
+BB-CERELAC,Nestle Cerelac Wheat with Milk,,6+ months,Powder,350 g,pack,Nestlé,baby-food-formula,general,0,draft,,BB-CERELAC.jpg,6+ months · Powder
+BB-JBSHAMPOO,Johnson's Baby Shampoo,,,,200 ml,bottle,Johnson's Baby,baby-bath-skincare,general,0,draft,,BB-JBSHAMPOO.jpg,
+BB-JBLOTION,Johnson's Baby Lotion,,,Lotion,200 ml,bottle,Johnson's Baby,baby-bath-skincare,general,0,draft,,BB-JBLOTION.jpg,Lotion
+BB-PAMPERSWIPES,Pampers Baby Wipes,,,,Pack,pack,P&G,baby-wipes-hygiene,general,0,draft,,BB-PAMPERSWIPES.jpg,
+BB-AVENTBOTTLE,Philips Avent Natural Feeding Bottle 260 ml,,260 ml,,1 bottle,pcs,Philips Avent,feeding-nursing,general,0,draft,,BB-AVENTBOTTLE.jpg,260 ml
+BB-PIGEONBOTTLE,Pigeon Feeding Bottle 240 ml,,240 ml,,1 bottle,pcs,Pigeon,feeding-nursing,general,0,draft,,BB-PIGEONBOTTLE.jpg,240 ml
+BB-MHORLICKS,Mother's Horlicks,,,Powder,350 g,jar,Unilever,maternity-pregnancy,general,0,draft,,BB-MHORLICKS.jpg,Powder
+BT-NTGACNEWASH,Neutrogena Oil-Free Acne Wash,Salicylic Acid,2%,,175 ml,bottle,Neutrogena,face-wash-cleansers,general,0,draft,,BT-NTGACNEWASH.jpg,Salicylic Acid · 2%
+BT-HIMNEEMWASH,Himalaya Purifying Neem Face Wash,,,,150 ml,tube,Himalaya,face-wash-cleansers,general,0,draft,,BT-HIMNEEMWASH.jpg,
+BT-CETAPHILCLN,Cetaphil Gentle Skin Cleanser,,,,250 ml,bottle,Cetaphil,face-wash-cleansers,general,0,draft,,BT-CETAPHILCLN.jpg,
+BT-NIVEASOFT,Nivea Soft Light Moisturising Cream,,,Cream,100 ml,jar,Nivea,moisturizers-face-cream,general,0,draft,,BT-NIVEASOFT.jpg,Cream
+BT-CETAPHILCRM,Cetaphil Moisturizing Cream,,,Cream,250 g,jar,Cetaphil,moisturizers-face-cream,general,0,draft,,BT-CETAPHILCRM.jpg,Cream
+BT-NTGSUNSPF50,Neutrogena Ultra Sheer Sunscreen SPF 50+,,SPF 50+,Lotion,88 ml,tube,Neutrogena,sunscreen,general,0,draft,,BT-NTGSUNSPF50.jpg,SPF 50+ · Lotion
+BT-ORDNIACIN,The Ordinary Niacinamide 10% + Zinc 1%,,,,30 ml,bottle,The Ordinary,face-serum-treatments,general,0,draft,,BT-ORDNIACIN.jpg,
+BT-HIMNEEMPACK,Himalaya Purifying Neem Face Pack,,,,100 g,tube,Himalaya,face-masks-exfoliators,general,0,draft,,BT-HIMNEEMPACK.jpg,
+BT-HNSSHAMPOO,Head & Shoulders Anti-Dandruff Shampoo,,,,330 ml,bottle,P&G,shampoo,general,0,draft,,BT-HNSSHAMPOO.jpg,
+BT-SUNSILKBLK,Sunsilk Black Shine Shampoo,,,,340 ml,bottle,Unilever,shampoo,general,0,draft,,BT-SUNSILKBLK.jpg,
+BT-DOVECOND,Dove Intense Repair Conditioner,,,,180 ml,bottle,Unilever,conditioner-hair-masks,general,0,draft,,BT-DOVECOND.jpg,
+BT-PARACHUTE,Parachute Pure Coconut Oil,,,,200 ml,bottle,Marico,hair-oil-serum,general,0,draft,,BT-PARACHUTE.jpg,
+BT-DABURAMLA,Dabur Amla Hair Oil,,,,200 ml,bottle,Dabur,hair-oil-serum,general,0,draft,,BT-DABURAMLA.jpg,
+BT-VASELINEBL,Vaseline Intensive Care Body Lotion,,,Lotion,400 ml,bottle,Unilever,body-care,general,0,draft,,BT-VASELINEBL.jpg,Lotion
+BT-MAYBFITME,Maybelline Fit Me Matte + Poreless Foundation,,,,30 ml,bottle,Maybelline New York,makeup,general,0,draft,,BT-MAYBFITME.jpg,
+BT-GILLETTEM3,Gillette Mach3 Razor,,,,1 razor,pcs,Gillette,men-s-grooming,general,0,draft,,BT-GILLETTEM3.jpg,
+BT-NIVEAMENWASH,Nivea Men Oil Control Face Wash,,,,100 ml,tube,Nivea,men-s-grooming,general,0,draft,,BT-NIVEAMENWASH.jpg,
+BT-COLGATEMAX,Colgate MaxFresh Toothpaste,,,,150 g,tube,Colgate-Palmolive,oral-care-2,general,0,draft,,BT-COLGATEMAX.jpg,
+BT-SENSODYNE,Sensodyne Fresh Mint Toothpaste,,,,100 g,tube,Haleon,oral-care-2,general,0,draft,,BT-SENSODYNE.jpg,
+BT-PEPSODENT,Pepsodent Germicheck Toothpaste,,,,200 g,tube,Unilever,oral-care-2,general,0,draft,,BT-PEPSODENT.jpg,
+BT-FOGG,Fogg Body Spray for Men,,,Spray,150 ml,can,Vini Cosmetics,perfume-fragrance,general,0,draft,,BT-FOGG.jpg,Spray
+BT-WHISPER,Whisper Ultra Clean Sanitary Pads (XL),,,,Pack,pack,P&G,feminine-hygiene,general,0,draft,,BT-WHISPER.jpg,
+BT-SENORA,Senora Sanitary Napkin,,,,Pack,pack,Square Toiletries,feminine-hygiene,general,0,draft,,BT-SENORA.jpg,
+BT-FREEDOM,Freedom Sanitary Napkin,,,,Pack,pack,ACI Limited,feminine-hygiene,general,0,draft,,BT-FREEDOM.jpg,
+SW-DUREXTHIN,Durex Extra Thin Condoms,,,,3 condoms,pack,Reckitt,condoms-protection,general,0,draft,,SW-DUREXTHIN.jpg,
+SW-SENSATION,Sensation Condoms,,,,3 condoms,pack,SMC Enterprise,condoms-protection,general,0,draft,,SW-SENSATION.jpg,
+SW-PANTHER,Panther Dotted Condoms,,,,3 condoms,pack,SMC Enterprise,condoms-protection,general,0,draft,,SW-PANTHER.jpg,
+SW-CLEARBLUE,Clearblue Pregnancy Test,,,,1 test,pcs,Clearblue,family-planning-tests,device,0,draft,,SW-CLEARBLUE.jpg,
+SW-KYJELLY,K-Y Jelly Personal Lubricant,,,Gel,50 g,tube,Reckitt,lubricants-intimate-care,general,0,draft,,SW-KYJELLY.jpg,Gel
+HM-VIMBAR,Vim Dishwash Bar,,,,300 g,pcs,Unilever,household-cleaning,general,0,draft,,HM-VIMBAR.jpg,
+HM-HARPIC,Harpic Power Plus Toilet Cleaner,,,,750 ml,bottle,Reckitt,household-cleaning,general,0,draft,,HM-HARPIC.jpg,
+HM-LIZOL,Lizol Floor Cleaner (Citrus),,,,1 L,bottle,Reckitt,household-cleaning,general,0,draft,,HM-LIZOL.jpg,
+HM-LIFEBUOYHW,Lifebuoy Total 10 Hand Wash,,,,200 ml,bottle,Unilever,disinfection-hygiene,general,0,draft,,HM-LIFEBUOYHW.jpg,
+HM-GOODKNIGHT,Good Knight Liquid Vaporizer Refill,,,,45 ml,bottle,Godrej,air-care-pest-control,general,0,draft,,HM-GOODKNIGHT.jpg,
+HM-ACIAEROSOL,ACI Aerosol Insect Spray,,,Spray,475 ml,can,ACI Limited,air-care-pest-control,general,0,draft,,HM-ACIAEROSOL.jpg,Spray
+HM-ODONIL,Odonil Room Air Freshener,,,Spray,220 ml,can,Dabur,air-care-pest-control,general,0,draft,,HM-ODONIL.jpg,Spray
+PT-WHISKAS,Whiskas Adult Cat Food (Ocean Fish),,,,1.2 kg,pack,Mars Petcare,pet-food,general,0,draft,,PT-WHISKAS.jpg,
+PT-PEDIGREE,Pedigree Adult Dog Food (Chicken & Vegetables),,,,1.2 kg,pack,Mars Petcare,pet-food,general,0,draft,,PT-PEDIGREE.jpg,
+PT-MEOCAT,Me-O Adult Cat Food (Tuna),,,,1.2 kg,pack,Perfect Companion,pet-food,general,0,draft,,PT-MEOCAT.jpg,
+PT-DRONTAL,Drontal Plus Dog Dewormer,Praziquantel + Pyrantel + Febantel,,Tablet,2 tablets,strip,Elanco,pet-health,medicine,1,draft,,PT-DRONTAL.jpg,Praziquantel + Pyrantel + Febantel · Tablet
+KD-LEGOCLASSIC,LEGO Classic Creative Bricks,,,,1 box,box,LEGO,toys-learning,general,0,draft,,KD-LEGOCLASSIC.jpg,
+KD-FABERCOLOUR,Faber-Castell Colour Pencils (24 shades),,,,24 pencils,box,Faber-Castell,kids-school-supplies,general,0,draft,,KD-FABERCOLOUR.jpg,
+KD-MATADORPEN,Matador Ball Pen (Blue),,,,1 pen,pcs,Matador,kids-school-supplies,general,0,draft,,KD-MATADORPEN.jpg,
+EL-PHILIPSTRIM,Philips Beard Trimmer BT1232,,,,1 trimmer,pcs,Philips,home-personal-electronics,general,0,draft,,EL-PHILIPSTRIM.jpg,
+EL-ANKERCHG,Anker 20W USB-C Fast Charger,,20W,,1 charger,pcs,Anker,phone-computer-accessories,general,0,draft,,EL-ANKERCHG.jpg,20W
+FL-CASIOF91W,Casio F-91W Digital Watch,,,,1 watch,pcs,Casio,personal-accessories,general,0,draft,,FL-CASIOF91W.jpg,
+GR-NESCAFE,Nescafe Classic Instant Coffee,,,,100 g,jar,Nestlé,beverages,general,0,draft,,GR-NESCAFE.jpg,
+GR-LIPTONYL,Lipton Yellow Label Tea,,,,400 g,pack,Unilever,beverages,general,0,draft,,GR-LIPTONYL.jpg,
+GR-ISPAHANI,Ispahani Mirzapore Best Leaf Tea,,,,400 g,pack,Ispahani,beverages,general,0,draft,,GR-ISPAHANI.jpg,
+GR-TANG,Tang Orange Instant Drink Powder,,,Powder,500 g,pack,Mondelez,beverages,general,0,draft,,GR-TANG.jpg,Powder
+GR-TEEROIL,Teer Fortified Soybean Oil,,,,5 L,bottle,City Group,cooking-essentials,general,0,draft,,GR-TEEROIL.jpg,
+GR-RADHUNICHILI,Radhuni Chili Powder,,,Powder,200 g,pack,Square Food & Beverage,cooking-essentials,general,0,draft,,GR-RADHUNICHILI.jpg,Powder
+GR-PRANTURMERIC,Pran Turmeric Powder,,,Powder,200 g,pack,PRAN,cooking-essentials,general,0,draft,,GR-PRANTURMERIC.jpg,Powder
+GR-ACISALT,ACI Pure Salt,,,,1 kg,pack,ACI Limited,cooking-essentials,general,0,draft,,GR-ACISALT.jpg,
+GR-MARKSMILK,Marks Full Cream Milk Powder,,,Powder,500 g,pack,Abul Khair,dairy-bakery,general,0,draft,,GR-MARKSMILK.jpg,Powder
+GR-DANOMILK,Dano Full Cream Milk Powder,,,Powder,500 g,pack,Arla Foods,dairy-bakery,general,0,draft,,GR-DANOMILK.jpg,Powder
+GR-CHASHICHINI,Chashi Aromatic Chinigura Rice,,,,1 kg,pack,PRAN,rice-lentils-grains,general,0,draft,,GR-CHASHICHINI.jpg,
+GR-TEERATTA,Teer Atta (Whole Wheat Flour),,,,2 kg,pack,City Group,rice-lentils-grains,general,0,draft,,GR-TEERATTA.jpg,
+FN-KCORNFLAKES,Kellogg's Corn Flakes,,,,475 g,box,Kellogg's,breakfast-cereals,general,0,draft,,FN-KCORNFLAKES.jpg,
+FN-QUAKEROATS,Quaker Oats,,,,500 g,jar,PepsiCo,breakfast-cereals,general,0,draft,,FN-QUAKEROATS.jpg,
+FN-SUGARFREEGOLD,Sugar Free Gold Low Calorie Sweetener,Aspartame,,,100 pellets,pack,Zydus Wellness,diabetic-sugar-free-foods,general,0,draft,,FN-SUGARFREEGOLD.jpg,Aspartame
+FN-HORLICKS,Horlicks Classic Malt,,,Powder,500 g,jar,Unilever,protein-nutrition-drinks,general,0,draft,,FN-HORLICKS.jpg,Powder
+FN-ENSURE,Ensure Complete Nutrition (Vanilla),,,Powder,400 g,can,Abbott,protein-nutrition-drinks,general,0,draft,,FN-ENSURE.jpg,Powder
+FN-COMPLAN,Complan Chocolate Nutrition Drink,,,Powder,400 g,jar,Zydus Wellness,protein-nutrition-drinks,general,0,draft,,FN-COMPLAN.jpg,Powder
+HB-ZANDUBALM,Zandu Balm,,,,8 ml,jar,Emami,herbal-oils-balms,general,0,draft,,HB-ZANDUBALM.jpg,
+HB-VICKS,Vicks VapoRub,,,,50 ml,jar,P&G,herbal-oils-balms,otc,0,draft,,HB-VICKS.jpg,
+HB-TIGERBALM,Tiger Balm White Ointment,,,Ointment,19.4 g,jar,Haw Par,herbal-oils-balms,general,0,draft,,HB-TIGERBALM.jpg,Ointment
+HB-LIV52,Himalaya Liv.52 Tablets,Herbal liver tonic,,Tablet,100 tablets,bottle,Himalaya,herbal-supplements,general,0,draft,,HB-LIV52.jpg,Herbal liver tonic · Tablet
+HB-TWININGSGREEN,Twinings Pure Green Tea,,,,25 tea bags,box,Twinings,herbal-teas-powders,general,0,draft,,HB-TWININGSGREEN.jpg,
+HO-SBLARNICA,SBL Arnica Montana Hair Oil,,,,200 ml,bottle,SBL,homeopathic-preparations,general,0,draft,,HO-SBLARNICA.jpg,
+HO-SCHWABEALFALFA,Schwabe Alfalfa Tonic,,,Syrup,450 ml,bottle,Dr. Willmar Schwabe,homeopathic-preparations,general,0,draft,,HO-SCHWABEALFALFA.jpg,Syrup
+MD-OMRON7120,Omron HEM-7120 Blood Pressure Monitor,,,,1 unit,pcs,Omron,blood-pressure-monitors,device,0,draft,,MD-OMRON7120.jpg,
+MD-OMRON7156,Omron HEM-7156 Blood Pressure Monitor,,,,1 unit,pcs,Omron,blood-pressure-monitors,device,0,draft,,MD-OMRON7156.jpg,
+MD-ACCUACTIVE,Accu-Chek Active Glucometer,,,,Meter + 10 strips,box,Roche (Accu-Chek),diabetes-monitoring,device,0,draft,,MD-ACCUACTIVE.jpg,
+MD-ACCUINSTANT,Accu-Chek Instant Glucometer,,,,Meter + 10 strips,box,Roche (Accu-Chek),diabetes-monitoring,device,0,draft,,MD-ACCUINSTANT.jpg,
+MD-ONETOUCHSP,OneTouch Select Plus Glucometer,,,,Meter + 10 strips,box,OneTouch,diabetes-monitoring,device,0,draft,,MD-ONETOUCHSP.jpg,
+MD-OMRONNEB,Omron NE-C101 Compressor Nebulizer,,,,1 unit,pcs,Omron,nebulizers-respiratory,device,0,draft,,MD-OMRONNEB.jpg,
+MD-OMRONMC246,Omron MC-246 Digital Thermometer,,,,1 unit,pcs,Omron,thermometers-oximeters,device,0,draft,,MD-OMRONMC246.jpg,
+MD-YUWELLOXI,Yuwell YX301 Fingertip Pulse Oximeter,,,,1 unit,pcs,Yuwell,thermometers-oximeters,device,0,draft,,MD-YUWELLOXI.jpg,
+SP-CENTRUM,Centrum Adults Multivitamin,Multivitamin & Multimineral,,Tablet,30 tablets,bottle,Haleon,multivitamins,general,0,draft,,SP-CENTRUM.jpg,Multivitamin & Multimineral · Tablet
+SP-SUPRADYN,Supradyn Daily Multivitamin,Multivitamin & Multimineral,,Tablet,15 tablets,strip,Bayer,multivitamins,general,0,draft,,SP-SUPRADYN.jpg,Multivitamin & Multimineral · Tablet
+SP-SEVENSEAS,Seven Seas Omega-3 Fish Oil,Omega-3,,Capsule,60 capsules,bottle,Seven Seas,omega-specialty-supplements,general,0,draft,,SP-SEVENSEAS.jpg,Omega-3 · Capsule
+SP-ONWHEY,Optimum Nutrition Gold Standard 100% Whey,Whey protein,,Powder,2 lb,jar,Optimum Nutrition,sports-nutrition,general,0,draft,,SP-ONWHEY.jpg,Whey protein · Powder
+VT-RENAMYCIN,Renamycin 10% Injection (Veterinary),Oxytetracycline,10%,Injection,100 ml,vial,Renata Limited,veterinary-medicines,medicine,1,draft,,VT-RENAMYCIN.jpg,Oxytetracycline · 10% · Injection

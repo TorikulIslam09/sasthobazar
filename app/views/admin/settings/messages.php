@@ -6,6 +6,7 @@
 <?php endif; ?>
 <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
     <form method="get" class="d-flex flex-wrap gap-2">
+        <?php if (Helpers::str('event') !== '' && preg_match('/^[a-z_]{1,40}$/', Helpers::str('event'))): ?><input type="hidden" name="event" value="<?= e(Helpers::str('event')) ?>"><a class="btn btn-sm btn-outline-secondary" href="<?= e(url('admin/messages')) ?>" title="<?= e(__('reset')) ?>"><?= e(__('ev_' . Helpers::str('event'))) ?> <i class="bi bi-x"></i></a><?php endif; ?>
         <input class="form-control form-control-sm" style="max-width: 240px" name="q" value="<?= e($q) ?>" placeholder="<?= e(__('message_search_ph')) ?>" aria-label="<?= e(__('search')) ?>">
         <select class="form-select form-select-sm" style="max-width: 120px" name="channel" aria-label="<?= e(__('channel')) ?>">
             <option value=""><?= e(__('all')) ?></option><option value="sms" <?= $channel === 'sms' ? 'selected' : '' ?>>SMS</option><option value="email" <?= $channel === 'email' ? 'selected' : '' ?>><?= e(__('email')) ?></option>

@@ -147,12 +147,9 @@ $canSave = can($offer ? 'offers.edit' : 'offers.create');
                 </select>
                 <?= $err('applies_vendors') ?>
             </div>
-            <div data-show-when="applies_to:product">
-                <label class="form-label" for="alp"><?= e(__('products')) ?> *</label>
-                <input class="<?= $cls('applies_products') ?>" id="alp" name="applies_products" value="<?= e($val('applies_products')) ?>" placeholder="12, 15, SKU-001">
-                <div class="form-text"><?= e(__('coupon_products_help')) ?></div>
-                <?= $err('applies_products') ?>
-            </div>
+        </div>
+        <div class="col-12" data-show-when="applies_to:product">
+            <?= View::partial('partials/offer_products', ['refs' => $val('applies_products'), 'vendorId' => null, 'lookup' => url('admin/offers/lookup/products'), 'error' => $errors['applies_products'] ?? null]) ?>
         </div>
 
         <!-- owner / cost -->

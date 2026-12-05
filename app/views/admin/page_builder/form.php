@@ -33,9 +33,11 @@ $subInput = static function (string $name, string $kind, string $value, string $
     <div class="small text-muted"><?= e(__('pb_desc_' . $s['type'])) ?></div>
 </div>
 
-<form method="post" action="<?= e($action) ?>" enctype="multipart/form-data" novalidate>
+<form method="post" action="<?= e($action) ?>" enctype="multipart/form-data" id="pbForm" novalidate>
     <?= csrf_field() ?>
     <?php if ($isNew): ?><input type="hidden" name="type" value="<?= e($s['type']) ?>"><?php endif; ?>
+    <?php $back = (string) ($_GET['back'] ?? ''); if ($back !== '' && str_starts_with($back, '/') && !str_starts_with($back, '//')): ?><input type="hidden" name="back" value="<?= e($back) ?>"><?php endif; ?>
+    <?php if ($isNew && (int) ($_GET['after'] ?? 0) > 0): ?><input type="hidden" name="after" value="<?= (int) $_GET['after'] ?>"><?php endif; ?>
     <div class="row g-3">
         <div class="col-lg-8">
             <div class="card border-0 shadow-sm mb-3">
@@ -73,7 +75,7 @@ $subInput = static function (string $name, string $kind, string $value, string $
                             <div class="col-md-4">
                                 <label class="form-label small" for="<?= $id ?>"><?= e($label) ?></label>
                                 <select class="form-select" id="<?= $id ?>" name="set[<?= e($name) ?>]" <?= $name === 'source' ? 'data-pb-source' : '' ?>>
-                                    <?php foreach ($extra as $opt): ?><option value="<?= e($opt) ?>" <?= ($sv($name) !== '' ? $sv($name) : $extra[0]) === $opt ? 'selected' : '' ?>><?= e(__('pb_o_' . $name . '_' . $opt)) ?></option><?php endforeach; ?>
+                                    <?php foreach ($extra as $opt): ?><option value="<?= e($opt) ?>" <?= ($sv($name) !== '' ? $sv($name) : $extra[0]) === $opt ? 'selected' : '' ?>><?= e($name === 'product_type' && $opt !== 'any' ? ProductType::label($opt) : __('pb_o_' . $name . '_' . $opt)) ?></option><?php endforeach; ?>
                                 </select>
                             </div>
                         <?php elseif ($kind === 'number'): [$min, $max, $dflt] = $extra; ?>
@@ -100,6 +102,21 @@ $subInput = static function (string $name, string $kind, string $value, string $
                                     <option value="0">—</option>
                                     <?php foreach ($brands as $b): ?><option value="<?= (int) $b['id'] ?>" <?= (int) $sv($name) === (int) $b['id'] ? 'selected' : '' ?>><?= e(Brand::label($b)) ?></option><?php endforeach; ?>
                                 </select>
+                            </div>
+                        <?php elseif ($kind === 'divider'): ?>
+                            <div class="col-12 pt-2"><div class="fw-semibold small text-brand border-bottom pb-1"><i class="bi bi-funnel"></i> <?= e($label) ?></div><div class="form-text mt-1"><?= e(__('pb_f_' . $name . '_help')) ?></div></div>
+                        <?php elseif ($kind === 'multi_category' || $kind === 'multi_brand'):
+                            $picked = array_map('intval', array_filter(explode(',', (string) $sv($name)))); ?>
+                            <div class="col-md-6">
+                                <label class="form-label small" for="<?= $id ?>"><?= e($label) ?></label>
+                                <select class="form-select" id="<?= $id ?>" name="set[<?= e($name) ?>][]" multiple size="6">
+                                    <?php if ($kind === 'multi_category'): foreach ($categories as $c): ?>
+                                        <option value="<?= (int) $c['id'] ?>" <?= in_array((int) $c['id'], $picked, true) ? 'selected' : '' ?>><?= $c['parent_id'] !== null ? '&nbsp;&nbsp;— ' : '' ?><?= e(Category::label($c)) ?></option>
+                                    <?php endforeach; else: foreach ($brands as $b): ?>
+                                        <option value="<?= (int) $b['id'] ?>" <?= in_array((int) $b['id'], $picked, true) ? 'selected' : '' ?>><?= e(Brand::label($b)) ?></option>
+                                    <?php endforeach; endif; ?>
+                                </select>
+                                <div class="form-text"><?= e(__('pb_multi_help')) ?></div>
                             </div>
                         <?php elseif ($kind === 'ids'): ?>
                             <div class="col-md-8" data-pb-when="source:ids">
@@ -204,3 +221,11 @@ $subInput = static function (string $name, string $kind, string $value, string $
         <a class="btn btn-link" href="<?= e(url('admin/page-builder?page=' . rawurlencode($s['page_key']))) ?>"><?= e(__('cancel')) ?></a>
     </div>
 </form>
+
+<?= View::partial('admin/partials/live_preview', [
+    'form'     => '#pbForm',
+    'endpoint' => url('admin/page-builder/preview'),
+    'modes'    => ['section' => __('lp_mode_section'), 'page' => __('lp_mode_page')],
+    'extra'    => ['_pv_id' => (int) ($s['id'] ?? 0), 'type' => $s['type']],
+    'kind'     => 'section',
+]) ?>

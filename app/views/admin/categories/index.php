@@ -6,6 +6,8 @@
             <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('admin/categories/export')) ?>"><i class="bi bi-download"></i> <?= e(__('export_csv')) ?></a>
         <?php endif; ?>
         <?php if (can('categories.create')): ?>
+            <?php $vcN = (int) Database::getInstance()->fetchColumn("SELECT COUNT(*) FROM vendor_category_requests WHERE status = 'pending'"); ?>
+            <a class="btn btn-sm <?= $vcN ? 'btn-warning' : 'btn-outline-secondary' ?>" href="<?= e(url('admin/categories/requests')) ?>"><i class="bi bi-lightbulb"></i> <?= e(__('vc_admin_title')) ?><?php if ($vcN): ?> <span class="badge bg-dark"><?= e(num($vcN)) ?></span><?php endif; ?></a>
             <a class="btn btn-brand btn-sm" href="<?= e(url('admin/categories/create')) ?>"><i class="bi bi-plus-lg"></i> <?= e(__('add_category')) ?></a>
         <?php endif; ?>
     </div>
@@ -89,11 +91,7 @@
                             <a class="btn btn-sm btn-outline-primary" href="<?= e(url('admin/categories/' . $c['id'] . '/edit')) ?>" title="<?= e(__('edit')) ?>"><i class="bi bi-pencil"></i></a>
                         <?php endif; ?>
                         <?php if (can('categories.delete')): ?>
-                            <?= View::partial('partials/delete_button', [
-                                'action'  => url('admin/categories/' . $c['id'] . '/delete'),
-                                'message' => __('confirm_delete_named', ['name' => Category::label($c)]),
-                                'blocked' => $blocked,
-                            ]) ?>
+                            <a class="btn btn-sm btn-outline-danger" href="<?= e(url('admin/categories/' . $c['id'] . '/delete')) ?>" title="<?= e(__('delete')) ?>"><i class="bi bi-trash"></i></a>
                         <?php endif; ?>
                     </td>
                 </tr>

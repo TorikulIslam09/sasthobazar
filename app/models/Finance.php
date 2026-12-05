@@ -14,7 +14,7 @@ declare(strict_types=1);
  *   Promotions paid to sellers  platform-funded discounts on sellers' items
  *   Courier charges     courier fees of shipments delivered / returned in the period
  *   Payment gateway fees
- *   Expenses            manual expense entries by category
+ *   Expenses            approved expense entries by category (not 'Product Purchase': stock is costed above when sold)
  * Not income: VAT (in-house VAT is payable to the government), sellers' sales, customer money held for refunds.
  */
 final class Finance
@@ -51,7 +51,7 @@ final class Finance
         $gateway = (float) $db->fetchColumn("SELECT COALESCE(SUM(fee), 0) FROM payments WHERE status = 'success' AND paid_at BETWEEN :f AND :t", ['f' => $f, 't' => $t]);
         $entries = $db->fetchAll(
             "SELECT e.type, c.id, c.name_en, c.name_bn, SUM(e.amount) AS amount FROM account_entries e JOIN account_categories c ON c.id = e.category_id
-              WHERE e.deleted_at IS NULL AND e.entry_date BETWEEN :f AND :t GROUP BY e.type, c.id, c.name_en, c.name_bn ORDER BY amount DESC",
+              WHERE e.deleted_at IS NULL AND e.status = 'approved' AND c.in_pnl = 1 AND e.entry_date BETWEEN :f AND :t GROUP BY e.type, c.id, c.name_en, c.name_bn ORDER BY amount DESC",
             ['f' => $from, 't' => $to]
         );
 

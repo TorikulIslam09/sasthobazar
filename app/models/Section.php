@@ -10,13 +10,14 @@ declare(strict_types=1);
 final class Section
 {
     /** Pages that can hold sections (CMS pages are added as page:{slug}). */
-    public const PAGES = ['home', 'all', 'products', 'product', 'offers', 'cart', 'prescription'];
+    public const PAGES = ['home', 'store', 'all', 'products', 'product', 'offers', 'cart', 'prescription'];
 
-    /** Positions per page (others: top / bottom). */
-    public const HOME_POSITIONS = ['top', 'after_slider', 'after_categories', 'bottom'];
+    /** Positions per page. Home / Store: 'main' = the page content, one list with the built-in blocks (drag to order). */
+    public const HOME_POSITIONS = ['top', 'main', 'bottom'];
     public const POSITIONS = ['top', 'bottom'];
 
-    public const PADDINGS = ['none' => 0, 'sm' => 12, 'md' => 24, 'lg' => 48];
+    /** Space above and below a section (px on computers / phones) - see .sb-pad-* in shop.css */
+    public const PADDINGS = ['none' => 0, 'sm' => 24, 'md' => 50, 'lg' => 80];
 
     /**
      * type => [icon, fields]. Field: name => [kind, extra]
@@ -31,12 +32,25 @@ final class Section
             'banner'       => ['bi-image', ['image' => ['image'], 'image_mobile' => ['image'], 'link' => ['link'], 'overlay' => ['textarea_i18n'],
                                'button_text' => ['text_i18n'], 'height' => ['select', ['auto', 'sm', 'md', 'lg']]]],
             'image_text'   => ['bi-layout-split', ['image' => ['image'], 'image_side' => ['select', ['left', 'right']], 'body' => ['html_i18n']] + $btn],
-            'products'     => ['bi-grid-3x3-gap', ['source' => ['select', ['featured', 'newest', 'discounted', 'popular', 'category', 'brand', 'ids']],
-                               'category' => ['category'], 'brand' => ['brand'], 'ids' => ['ids'], 'limit' => ['number', [2, 24, 8]],
-                               'layout' => ['select', ['scroll', 'grid']], 'view_all' => ['link']]],
+            // product query: a source + any number of filters + sort + display (works like a query builder)
+            'products'     => ['bi-grid-3x3-gap', ['source' => ['select', ['featured', 'best_selling', 'todays_deals', 'offers', 'newest', 'flash', 'category', 'brand', 'ids', 'custom']],
+                               'category' => ['category'], 'brand' => ['brand'], 'ids' => ['ids'],
+                               'q_filters' => ['divider'],
+                               'in_categories' => ['multi_category'], 'in_brands' => ['multi_brand'],
+                               'product_type' => ['select', array_merge(['any'], ProductType::keys())],
+                               'rx' => ['select', ['any', 'otc_only', 'rx_only']],
+                               'min_price' => ['number', [0, 1000000, 0]], 'max_price' => ['number', [0, 1000000, 0]],
+                               'min_discount' => ['select', ['0', '10', '20', '30', '40', '50']],
+                               'stock' => ['select', ['any', 'in_stock']],
+                               'q_display' => ['divider'],
+                               'sort' => ['select', ['auto', 'popular', 'newest', 'price_asc', 'price_desc', 'discount', 'rating']],
+                               'limit' => ['number', [2, 48, 8]],
+                               'layout' => ['select', ['scroll', 'grid']], 'columns' => ['select', ['5', '4', '6', '3', '2']],
+                               'view_all' => ['link'], 'auto_view_all' => ['checkbox']]],
             'categories'   => ['bi-diagram-3', ['limit' => ['number', [2, 24, 12]]]],
             'brands'       => ['bi-award', ['limit' => ['number', [2, 24, 12]]]],
-            'reviews'      => ['bi-star-half', ['limit' => ['number', [2, 12, 6]], 'min_rating' => ['select', ['4', '5', '3']], 'sort' => ['select', ['latest', 'top', 'photos']],
+            'reviews'      => ['bi-star-half', ['badge' => ['text_i18n'], 'subtitle' => ['textarea_i18n'],
+                               'limit' => ['number', [2, 12, 6]], 'min_rating' => ['select', ['4', '5', '3']], 'sort' => ['select', ['latest', 'top', 'photos']],
                                'layout' => ['select', ['scroll', 'grid']], 'show_summary' => ['checkbox'], 'show_product' => ['checkbox']]],
             'testimonials' => ['bi-chat-quote', ['items' => ['repeater', ['name' => 'text', 'text_bn' => 'textarea', 'text_en' => 'textarea', 'rating' => 'rating']]]],
             'features'     => ['bi-ui-checks-grid', ['columns' => ['select', ['3', '2', '4']],
@@ -48,12 +62,14 @@ final class Section
             'prescription_cta' => ['bi-file-earmark-medical', ['subtitle' => ['textarea_i18n']]],
             'html'         => ['bi-code-slash', ['body' => ['html_i18n']]],
             'spacer'       => ['bi-arrows-vertical', ['height' => ['number', [8, 200, 32]], 'divider' => ['checkbox']]],
+            // built-in part of the Home / Store page (PageBlocks); not offered in "Add section"
+            'block'        => ['bi-puzzle', []],
         ];
     }
 
     public static function positionsFor(string $pageKey): array
     {
-        return $pageKey === 'home' ? self::HOME_POSITIONS : self::POSITIONS;
+        return in_array($pageKey, PageBlocks::pages(), true) ? self::HOME_POSITIONS : self::POSITIONS;
     }
 
     public static function validPage(string $key): bool
@@ -75,7 +91,10 @@ final class Section
         if (preg_match('#^page/([a-z0-9-]+)$#', $p, $m)) {
             return 'page:' . $m[1];
         }
-        if ($p === 'products' || preg_match('#^(category|brand|seller)/#', $p)) {
+        if ($p === 'store') {
+            return 'store';
+        }
+        if ($p === 'products' || preg_match('#^(category|brand|seller|store)/#', $p)) {
             return 'products';
         }
         if (str_starts_with($p, 'product/')) {
@@ -101,13 +120,32 @@ final class Section
             $rows = [];
             try {
                 $rows = Database::getInstance()->fetchAll(
-                    'SELECT * FROM page_sections WHERE is_active = 1 AND page_key IN (:k, :a)
-                        AND (starts_at IS NULL OR starts_at <= NOW()) AND (ends_at IS NULL OR ends_at >= NOW())
-                   ORDER BY sort_order, id',
+                    PageEditor::active()
+                        // edit mode: hidden / scheduled sections are shown too (dimmed) so they can be switched on
+                        ? 'SELECT * FROM page_sections WHERE page_key IN (:k, :a) ORDER BY sort_order, id'
+                        : 'SELECT * FROM page_sections WHERE is_active = 1 AND page_key IN (:k, :a)
+                            AND (starts_at IS NULL OR starts_at <= NOW()) AND (ends_at IS NULL OR ends_at >= NOW())
+                       ORDER BY sort_order, id',
                     ['k' => $pageKey, 'a' => 'all']
                 );
             } catch (Throwable $e) {
                 $rows = []; // not migrated yet
+            }
+            // revision preview (admins, ?pb_rev=ID): that page's sections come from the snapshot
+            foreach ([$pageKey, 'all'] as $k) {
+                $snap = PageRevision::previewRows($k);
+                if ($snap !== null) {
+                    $now = date('Y-m-d H:i:s');
+                    $rows = array_merge(
+                        array_values(array_filter($rows, static fn($r) => $r['page_key'] !== $k)),
+                        array_values(array_filter($snap, static fn($r) => (int) $r['is_active'] && (!$r['starts_at'] || $r['starts_at'] <= $now) && (!$r['ends_at'] || $r['ends_at'] >= $now)))
+                    );
+                    usort($rows, static fn($a, $b) => [(int) $a['sort_order'], (int) $a['id']] <=> [(int) $b['sort_order'], (int) $b['id']]);
+                }
+            }
+            // live preview of an unsaved section (admin, ?pb_draft=TOKEN)
+            foreach ([$pageKey, 'all'] as $k) {
+                $rows = LivePreview::applySection($rows, $k);
             }
             $by = [];
             foreach ($rows as $r) {
@@ -129,6 +167,33 @@ final class Section
         }
         $by = self::load($pageKey);
         $list = $by[$pageKey . '|' . $position] ?? [];
+        if ($pageKey !== 'all' && PageLayout::active($pageKey)) {
+            // the page is drawn by the visual page builder (its own sections were converted): only "all pages" sections stay
+            $html = '';
+            foreach (in_array($position, ['top', 'bottom'], true) ? ($by['all|' . $position] ?? []) : [] as $s) {
+                try {
+                    $html .= self::renderOne($s);
+                } catch (Throwable $e) {
+                    error_log('[section ' . $s['id'] . '] ' . $e->getMessage());
+                }
+            }
+            return $html;
+        }
+        if (PageEditor::active()) { // live editing: one drop zone per page + position ("all pages" sections in their own)
+            $zone = static function (string $page, array $rows) use ($position): string {
+                $inner = '';
+                foreach ($rows as $s) {
+                    try {
+                        $inner .= PageEditor::wrap($s, self::renderOne($s), (string) ($s['admin_label'] ?: (self::title($s) ?: __('pb_type_' . $s['type']))), false);
+                    } catch (Throwable $e) {
+                        error_log('[section ' . $s['id'] . '] ' . $e->getMessage());
+                    }
+                }
+                return PageEditor::zone($page, $position, $inner);
+            };
+            $global = $pageKey !== 'all' && in_array($position, ['top', 'bottom'], true) ? $zone('all', $by['all|' . $position] ?? []) : '';
+            return $position === 'top' ? $global . $zone($pageKey, $list) : $zone($pageKey, $list) . $global;
+        }
         if ($pageKey !== 'all' && in_array($position, ['top', 'bottom'], true)) {
             $global = $by['all|' . $position] ?? [];
             $list = $position === 'top' ? array_merge($global, $list) : array_merge($list, $global);
@@ -136,7 +201,7 @@ final class Section
         $html = '';
         foreach ($list as $s) {
             try {
-                $html .= self::renderOne($s);
+                $html .= LivePreview::mark($s, self::renderOne($s));
             } catch (Throwable $e) {
                 error_log('[section ' . $s['id'] . '] ' . $e->getMessage()); // one broken section never breaks the page
             }
@@ -156,7 +221,7 @@ final class Section
 
     public static function renderOne(array $s): string
     {
-        if (!isset(self::types()[$s['type']])) {
+        if (!isset(self::types()[$s['type']]) || $s['type'] === 'block') { // blocks are drawn by PageBlocks::render()
             return '';
         }
         $set = json_decode((string) $s['settings'], true) ?: [];
@@ -170,6 +235,18 @@ final class Section
             return '';
         }
         return View::partial('sections/_wrap', ['s' => $s, 'style' => $style, 'inner' => $inner, 'title' => self::title($s)]);
+    }
+
+    /** Products section → [Storefront filter, sort] (filter null = nothing to show). See ProductQuery. */
+    public static function productQuery(array $set): array
+    {
+        return ProductQuery::filter($set);
+    }
+
+    /** "View all" for a products section: the typed link, or (auto) the product list with the same filters. */
+    public static function productQueryUrl(array $set): ?string
+    {
+        return ProductQuery::moreUrl($set);
     }
 
     public static function title(array $s): string
@@ -189,34 +266,13 @@ final class Section
     }
 
     /** Data a type needs (false = hide the section). */
-    private static function data(string $type, array $set): mixed
+    public static function data(string $type, array $set): mixed
     {
-        $limit = static fn(int $d) => max(1, min(24, (int) ($set['limit'] ?? $d)));
+        $limit = static fn(int $d) => max(1, min(48, (int) ($set['limit'] ?? $d)));
         switch ($type) {
             case 'products':
-                $f = [];
-                $sort = 'popular';
-                switch ($set['source'] ?? 'featured') {
-                    case 'featured': $f['featured'] = 1; break;
-                    case 'newest': $sort = 'newest'; break;
-                    case 'discounted': $f['discounted'] = 1; $sort = 'discount'; break;
-                    case 'category':
-                        $id = (int) ($set['category'] ?? 0);
-                        if (!$id) { return false; }
-                        $f['category_ids'] = self::categoryWithChildren($id);
-                        break;
-                    case 'brand':
-                        if (!(int) ($set['brand'] ?? 0)) { return false; }
-                        $f['brand_ids'] = [(int) $set['brand']];
-                        break;
-                    case 'ids':
-                        $ids = array_values(array_filter(array_map('intval', preg_split('/[\s,]+/', (string) ($set['ids'] ?? '')))));
-                        if (!$ids) { return false; }
-                        $f['ids'] = $ids;
-                        break;
-                }
-                $items = Storefront::cards($f, $sort, $limit(8));
-                return $items ? ['items' => $items, 'wished' => ShopController::wishedAmong(array_column($items, 'id'))] : false;
+                $items = ProductQuery::cards($set, $limit(8));
+                return $items ? ['items' => $items, 'wished' => ShopController::wishedAmong(array_column($items, 'id')), 'more' => self::productQueryUrl($set)] : false;
             case 'categories':
                 $c = Storefront::homeCategories($limit(12));
                 return $c ?: false;
@@ -234,8 +290,10 @@ final class Section
                 $r = $db->fetchAll(
                     "SELECT r.id, r.rating, r.title, r.comment, r.images, r.created_at, r.is_verified_purchase, r.vendor_reply,
                             u.name AS customer, u.avatar, p.slug, p.name_en, p.name_bn,
+                            loc.name_en AS city_en, loc.name_bn AS city_bn,
                             (SELECT pi.path FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order, pi.id LIMIT 1) AS product_image
                        FROM reviews r JOIN users u ON u.id = r.user_id JOIN products p ON p.id = r.product_id
+                  LEFT JOIN orders o ON o.id = r.order_id LEFT JOIN locations loc ON loc.id = o.district_id
                       WHERE {$visible} AND r.rating >= :m AND r.comment IS NOT NULL AND r.comment <> ''
                    ORDER BY {$order} LIMIT " . $limit(6),
                     ['m' => $min]
@@ -304,8 +362,7 @@ final class Section
                 $css[] = $prop . ':' . $style[$k];
             }
         }
-        $pad = self::PADDINGS[$style['padding'] ?? 'md'] ?? 24;
-        $css[] = 'padding-top:' . $pad . 'px;padding-bottom:' . $pad . 'px';
+        // top / bottom spacing comes from the class sb-pad-{none|sm|md|lg} (different on phones and computers)
         return implode(';', $css);
     }
 

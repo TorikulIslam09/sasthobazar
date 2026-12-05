@@ -1,13 +1,14 @@
 <?php
-/** Banner / popup form. Vars: $banner (null = new), $input, $errors */
+/** Banner / popup / slider-slide form. Vars: $banner (null = new), $slider (named slider of the slide, or null), $input, $errors */
 $err = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedback d-block">' . e($errors[$f]) . '</div>' : '';
 $cls = static fn(string $f, string $base = 'form-control') => $base . (isset($errors[$f]) ? ' is-invalid' : '');
 $val = static fn(string $f) => (string) ($input[$f] ?? '');
 $action = $banner ? url('admin/banners/' . (int) $banner['id']) : url('admin/banners');
+$backUrl = $slider ? url('admin/sliders/' . (int) $slider['id']) : url('admin/banners');
 ?>
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h4 mb-0"><i class="bi bi-images"></i> <?= e($title) ?></h1>
-    <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('admin/banners')) ?>"><i class="bi bi-arrow-left"></i> <?= e(__('back')) ?></a>
+    <a class="btn btn-outline-secondary btn-sm" href="<?= e($backUrl) ?>"><i class="bi bi-arrow-left"></i> <?= e(__('back')) ?></a>
 </div>
 <form method="post" action="<?= e($action) ?>" enctype="multipart/form-data" class="card border-0 shadow-sm" novalidate>
     <?= csrf_field() ?>
@@ -15,8 +16,11 @@ $action = $banner ? url('admin/banners/' . (int) $banner['id']) : url('admin/ban
         <div class="col-md-4">
             <label class="form-label" for="pos"><?= e(__('position')) ?> *</label>
             <select class="<?= $cls('position', 'form-select') ?>" id="pos" name="position">
+                <?php if ($slider): ?><option value="slider" selected><?= e(__('slider')) ?>: <?= e($slider['name']) ?></option><?php else: ?>
                 <?php foreach (Banner::POSITIONS as $p): ?><option value="<?= $p ?>" <?= $val('position') === $p ? 'selected' : '' ?>><?= e(__('bpos_' . $p)) ?></option><?php endforeach; ?>
+                <?php endif; ?>
             </select>
+            <?php if ($slider): ?><input type="hidden" name="slider_id" value="<?= (int) $slider['id'] ?>"><?php endif; ?>
             <?= $err('position') ?>
         </div>
         <div class="col-6 col-md-4">
@@ -57,16 +61,21 @@ $action = $banner ? url('admin/banners/' . (int) $banner['id']) : url('admin/ban
             <div class="form-text"><?= e(__('banner_link_help')) ?></div>
             <?= $err('link_url') ?>
         </div>
-        <div class="col-md-4" data-show-when="position:popup home_middle home_bottom">
+        <div class="col-md-4" data-show-when="position:popup home_middle home_bottom slider">
             <label class="form-label" for="bt"><?= e(__('button_text')) ?></label>
             <input class="<?= $cls('button_text') ?>" id="bt" name="button_text" value="<?= e($val('button_text')) ?>" maxlength="60" placeholder="<?= e(__('shop_now')) ?>">
             <?= $err('button_text') ?>
         </div>
 
         <div class="col-md-6">
-            <label class="form-label" for="img"><?= e(__('image')) ?> <span data-show-when="position:home_slider home_middle home_bottom category_top sidebar">*</span></label>
-            <input class="<?= $cls('image') ?>" type="file" id="img" name="image" accept="image/jpeg,image/png,image/webp,image/gif">
-            <div class="form-text"><?= e(__('banner_image_help')) ?></div>
+            <label class="form-label" for="img"><?= e(__('image')) ?> <span data-show-when="position:home_slider home_middle home_bottom category_top sidebar slider">*</span></label>
+            <?php if (empty($banner['id'])): ?>
+                <input class="<?= $cls('image') ?>" type="file" id="img" name="image[]" accept="image/jpeg,image/png,image/webp,image/gif" multiple>
+                <div class="form-text"><?= e(__('banner_image_help')) ?> <b data-show-when="position:home_slider home_middle home_bottom category_top slider"><?= e(__('banner_multi_help')) ?></b></div>
+            <?php else: ?>
+                <input class="<?= $cls('image') ?>" type="file" id="img" name="image" accept="image/jpeg,image/png,image/webp,image/gif">
+                <div class="form-text"><?= e(__('banner_image_help')) ?></div>
+            <?php endif; ?>
             <?= $err('image') ?>
             <?php if (!empty($banner['image'])): ?>
                 <div class="d-flex align-items-center gap-2 mt-2">
@@ -75,7 +84,7 @@ $action = $banner ? url('admin/banners/' . (int) $banner['id']) : url('admin/ban
                 </div>
             <?php endif; ?>
         </div>
-        <div class="col-md-6" data-show-when="position:home_slider home_middle home_bottom category_top">
+        <div class="col-md-6" data-show-when="position:home_slider home_middle home_bottom category_top slider">
             <label class="form-label" for="imgm"><?= e(__('image_mobile')) ?></label>
             <input class="<?= $cls('image_mobile') ?>" type="file" id="imgm" name="image_mobile" accept="image/jpeg,image/png,image/webp,image/gif">
             <div class="form-text"><?= e(__('banner_mobile_help')) ?></div>
@@ -110,6 +119,6 @@ $action = $banner ? url('admin/banners/' . (int) $banner['id']) : url('admin/ban
     </div>
     <div class="card-footer bg-white d-flex gap-2">
         <button class="btn btn-brand"><i class="bi bi-check2"></i> <?= e(__('save')) ?></button>
-        <a class="btn btn-outline-secondary" href="<?= e(url('admin/banners')) ?>"><?= e(__('cancel')) ?></a>
+        <a class="btn btn-outline-secondary" href="<?= e($backUrl) ?>"><?= e(__('cancel')) ?></a>
     </div>
 </form>

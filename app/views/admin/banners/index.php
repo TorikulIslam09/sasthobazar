@@ -6,6 +6,7 @@ $now = date('Y-m-d H:i:s');
     <?php if (can('banners.create')): ?><a class="btn btn-brand btn-sm" href="<?= e(url('admin/banners/create' . ($position ? '?position=' . $position : ''))) ?>"><i class="bi bi-plus-lg"></i> <?= e(__('add_banner')) ?></a><?php endif; ?>
 </div>
 <ul class="nav nav-tabs mb-3 small">
+    <li class="nav-item"><a class="nav-link fw-semibold text-brand" href="<?= e(url('admin/sliders')) ?>"><i class="bi bi-collection-play"></i> <?= e(__('sliders')) ?> <span class="text-muted">(<?= e(num($sliders ?? 0)) ?>)</span></a></li>
     <li class="nav-item"><a class="nav-link<?= $position === '' ? ' active' : '' ?>" href="<?= e(url('admin/banners')) ?>"><?= e(__('all')) ?></a></li>
     <?php foreach (Banner::POSITIONS as $p): ?>
         <li class="nav-item"><a class="nav-link<?= $position === $p ? ' active' : '' ?>" href="<?= e(url('admin/banners?position=' . $p)) ?>"><?= e(__('bpos_' . $p)) ?> <span class="text-muted">(<?= e(num((int) ($counts[$p] ?? 0))) ?>)</span></a></li>

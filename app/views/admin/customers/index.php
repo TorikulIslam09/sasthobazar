@@ -2,12 +2,20 @@
 /** Customers list. Vars: $tab (registered|guests), $f (filters), $rows, $pager, $summary */
 $qs = static fn(array $extra) => http_build_query(array_filter(array_merge($f, $extra), static fn($v) => $v !== '' && $v !== null));
 $stColor = ['active' => 'success', 'inactive' => 'secondary', 'banned' => 'danger'];
+$canMsg = can('notifications.send'); // tick customers -> Send message
 ?>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h1 class="h4 mb-0"><i class="bi bi-people"></i> <?= e(__('customers')) ?></h1>
     <div class="d-flex flex-wrap gap-2">
         <?php if ($tab === 'registered' && can('customers.export')): ?>
             <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('admin/customers/export') . '?' . $qs([])) ?>"><i class="bi bi-download"></i> <?= e(__('export_csv')) ?></a>
+            <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('admin/customers/export-package')) ?>" title="<?= e(__('xfer_cust_export_help')) ?>"><i class="bi bi-box-arrow-up-right"></i> <?= e(__('xfer_export')) ?></a>
+        <?php endif; ?>
+        <?php if (can('customers.create')): ?>
+            <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('admin/customers/import')) ?>"><i class="bi bi-upload"></i> <?= e(__('xfer_cust_import')) ?></a>
+        <?php endif; ?>
+        <?php if ($canMsg): ?>
+            <a class="btn btn-outline-primary btn-sm" href="<?= e(url('admin/customers/message?audience=' . ($tab === 'guests' ? 'guests' : 'all'))) ?>"><i class="bi bi-send"></i> <?= e(__('cmsg_title')) ?></a>
         <?php endif; ?>
         <?php if (can('customers.create')): ?>
             <a class="btn btn-brand btn-sm" href="<?= e(url('admin/customers/create')) ?>"><i class="bi bi-person-plus"></i> <?= e(__('cust_add')) ?></a>
@@ -66,15 +74,24 @@ $stColor = ['active' => 'success', 'inactive' => 'secondary', 'banned' => 'dange
     </div>
 </form>
 
+<form method="get" action="<?= e(url('admin/customers/message')) ?>" id="bulkForm">
+<input type="hidden" name="audience" value="selected">
 <div class="card border-0 shadow-sm">
+    <?php if ($canMsg && $rows): ?>
+        <div class="card-header bg-white d-flex flex-wrap gap-2 align-items-center">
+            <span class="small text-muted"><span data-bulk-count>0</span> <?= e(__('selected')) ?></span>
+            <button class="btn btn-sm btn-brand" data-bulk-submit disabled><i class="bi bi-send"></i> <?= e(__('cmsg_send_selected')) ?></button>
+        </div>
+    <?php endif; ?>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 small">
             <?php if ($tab === 'registered'): ?>
-                <thead class="table-light"><tr><th><?= e(__('name')) ?></th><th><?= e(__('phone')) ?> / <?= e(__('email')) ?></th><th class="text-end"><?= e(__('orders')) ?></th><th class="text-end"><?= e(__('cust_spent')) ?></th><th><?= e(__('cust_last_order')) ?></th><th><?= e(__('joined')) ?></th><th><?= e(__('status')) ?></th></tr></thead>
+                <thead class="table-light"><tr><?php if ($canMsg): ?><th style="width:32px"><input class="form-check-input" type="checkbox" data-check-all aria-label="<?= e(__('select_all')) ?>"></th><?php endif; ?><th><?= e(__('name')) ?></th><th><?= e(__('phone')) ?> / <?= e(__('email')) ?></th><th class="text-end"><?= e(__('orders')) ?></th><th class="text-end"><?= e(__('cust_spent')) ?></th><th><?= e(__('cust_last_order')) ?></th><th><?= e(__('joined')) ?></th><th><?= e(__('status')) ?></th><th></th></tr></thead>
                 <tbody>
-                <?php if (!$rows): ?><tr><td colspan="7" class="text-center text-muted py-4"><?= e(__('no_records')) ?></td></tr><?php endif; ?>
+                <?php if (!$rows): ?><tr><td colspan="<?= $canMsg ? 9 : 8 ?>" class="text-center text-muted py-4"><?= e(__('no_records')) ?></td></tr><?php endif; ?>
                 <?php foreach ($rows as $r): ?>
                     <tr>
+                        <?php if ($canMsg): ?><td><input class="form-check-input" type="checkbox" name="ids[]" value="<?= (int) $r['id'] ?>" data-row-check aria-label="<?= e($r['name']) ?>"></td><?php endif; ?>
                         <td><a class="fw-semibold" href="<?= e(url('admin/customers/' . (int) $r['id'])) ?>"><?= e($r['name']) ?></a></td>
                         <td><?= e((string) $r['phone']) ?><?php if ($r['phone_verified_at']): ?> <i class="bi bi-patch-check-fill text-success" title="<?= e(__('verified')) ?>"></i><?php endif; ?>
                             <?php if ($r['email']): ?><div class="text-muted"><?= e($r['email']) ?></div><?php endif; ?></td>
@@ -83,15 +100,20 @@ $stColor = ['active' => 'success', 'inactive' => 'secondary', 'banned' => 'dange
                         <td><?= $r['last_order'] ? e(dt($r['last_order'], 'd M Y')) : '<span class="text-muted">—</span>' ?></td>
                         <td><?= e(dt($r['created_at'], 'd M Y')) ?></td>
                         <td><span class="badge text-bg-<?= $stColor[$r['status']] ?? 'light' ?>"><?= e(__('cst_' . $r['status'])) ?></span></td>
+                        <td class="text-end text-nowrap">
+                            <?php if (can('customers.edit')): ?><a class="btn btn-sm btn-outline-primary py-0" href="<?= e(url('admin/customers/' . (int) $r['id'])) ?>#edit" title="<?= e(__('edit')) ?>"><i class="bi bi-pencil"></i></a><?php endif; ?>
+                            <?php if (can('customers.delete')): ?><a class="btn btn-sm btn-outline-danger py-0" href="<?= e(url('admin/customers/' . (int) $r['id'])) ?>#delete" title="<?= e(__('delete')) ?>"><i class="bi bi-trash"></i></a><?php endif; ?>
+                        </td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
             <?php else: ?>
-                <thead class="table-light"><tr><th><?= e(__('name')) ?></th><th><?= e(__('phone')) ?> / <?= e(__('email')) ?></th><th class="text-end"><?= e(__('orders')) ?></th><th class="text-end"><?= e(__('cust_spent')) ?></th><th><?= e(__('cust_last_order')) ?></th><th></th></tr></thead>
+                <thead class="table-light"><tr><?php if ($canMsg): ?><th style="width:32px"><input class="form-check-input" type="checkbox" data-check-all aria-label="<?= e(__('select_all')) ?>"></th><?php endif; ?><th><?= e(__('name')) ?></th><th><?= e(__('phone')) ?> / <?= e(__('email')) ?></th><th class="text-end"><?= e(__('orders')) ?></th><th class="text-end"><?= e(__('cust_spent')) ?></th><th><?= e(__('cust_last_order')) ?></th><th></th></tr></thead>
                 <tbody>
-                <?php if (!$rows): ?><tr><td colspan="6" class="text-center text-muted py-4"><?= e(__('no_records')) ?></td></tr><?php endif; ?>
+                <?php if (!$rows): ?><tr><td colspan="<?= $canMsg ? 7 : 6 ?>" class="text-center text-muted py-4"><?= e(__('no_records')) ?></td></tr><?php endif; ?>
                 <?php foreach ($rows as $r): ?>
                     <tr>
+                        <?php if ($canMsg): ?><td><input class="form-check-input" type="checkbox" name="g[]" value="<?= e($r['phone']) ?>" data-row-check aria-label="<?= e($r['name']) ?>"></td><?php endif; ?>
                         <td><?= e($r['name']) ?> <span class="badge text-bg-secondary"><?= e(__('guest')) ?></span></td>
                         <td><?= e($r['phone']) ?><?php if ((int) $r['verified'] > 0): ?> <i class="bi bi-patch-check-fill text-success" title="<?= e(__('verified')) ?>"></i><?php endif; ?>
                             <?php if ($r['email']): ?><div class="text-muted"><?= e($r['email']) ?></div><?php endif; ?></td>
@@ -106,5 +128,6 @@ $stColor = ['active' => 'success', 'inactive' => 'secondary', 'banned' => 'dange
         </table>
     </div>
 </div>
+</form>
 <div class="mt-3"><?= $pager->links() ?></div>
 <?php if ($tab === 'guests'): ?><p class="small text-muted mt-2"><i class="bi bi-info-circle"></i> <?= e(__('cust_guests_help')) ?></p><?php endif; ?>

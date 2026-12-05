@@ -59,14 +59,25 @@ $chk = static fn(string $k) => $v($k) === '1' ? 'checked' : '';
                 <div class="card-body row g-3">
                     <div class="col-12">
                         <label class="form-label" for="meta_title"><?= e(__('meta_title')) ?></label>
-                        <input class="<?= $cls('meta_title') ?>" id="meta_title" name="meta_title" maxlength="255" value="<?= e($v('meta_title')) ?>" data-counter="70">
+                        <input class="<?= $cls('meta_title') ?>" id="meta_title" name="meta_title" maxlength="255" value="<?= e($v('meta_title')) ?>" data-counter="70" placeholder="<?= e(__('seo_auto_placeholder')) ?>">
                         <?= $err('meta_title') ?>
                     </div>
                     <div class="col-12">
                         <label class="form-label" for="meta_description"><?= e(__('meta_description')) ?></label>
-                        <textarea class="<?= $cls('meta_description') ?>" id="meta_description" name="meta_description" rows="2" maxlength="500" data-counter="160"><?= e($v('meta_description')) ?></textarea>
+                        <textarea class="<?= $cls('meta_description') ?>" id="meta_description" name="meta_description" rows="2" maxlength="500" data-counter="160" placeholder="<?= e(__('seo_auto_placeholder')) ?>"><?= e($v('meta_description')) ?></textarea>
                         <?= $err('meta_description') ?>
                     </div>
+                    <div class="col-12">
+                        <label class="form-label" for="meta_title_bn"><?= e(__('meta_title_bn')) ?></label>
+                        <input class="<?= $cls('meta_title_bn') ?>" id="meta_title_bn" name="meta_title_bn" maxlength="255" value="<?= e($v('meta_title_bn')) ?>" data-counter="70" lang="bn" placeholder="<?= e(__('seo_auto_placeholder')) ?>">
+                        <?= $err('meta_title_bn') ?>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="meta_description_bn"><?= e(__('meta_description_bn')) ?></label>
+                        <textarea class="<?= $cls('meta_description_bn') ?>" id="meta_description_bn" name="meta_description_bn" rows="2" maxlength="500" data-counter="160" lang="bn" placeholder="<?= e(__('seo_auto_placeholder')) ?>"><?= e($v('meta_description_bn')) ?></textarea>
+                        <?= $err('meta_description_bn') ?>
+                    </div>
+                    <div class="col-12 small text-muted"><i class="bi bi-magic"></i> <?= e(__('seo_auto_help')) ?></div>
                 </div>
             </div>
         </div>

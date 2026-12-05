@@ -17,9 +17,13 @@ $router->group(['guard' => 'admin'], function (Router $r) {
     $r->get('/profile', 'AdminProfileController@index');
     $r->post('/profile', 'AdminProfileController@update');
     $r->post('/profile/password', 'AdminProfileController@password');
+    $r->get('/profile/id-card', 'AdminIdCardController@mine');
+    $r->post('/view-as/{id:\d+}', 'AdminViewAsController@start'); // super admin only (checked inside)
     $r->post('/notifications/read-all', 'AdminNotificationController@readAll');
     $r->get('/notifications', 'AdminNotificationController@index');
     $r->get('/notifications/poll', 'AdminNotificationController@poll');
+    $r->get('/pulse', 'AdminQuickController@pulse');   // top bar: sidebar badges + today's sales
+    $r->get('/search', 'AdminQuickController@search'); // top bar quick search (Ctrl+K)
     $r->get('/notifications/{id:\d+}/open', 'AdminNotificationController@open');
 
     // Roles & permissions
@@ -40,6 +44,7 @@ $router->group(['guard' => 'admin'], function (Router $r) {
         $r->get('/create', 'AdminEmployeeController@create', ['permission' => 'employees.create']);
         $r->post('/', 'AdminEmployeeController@store', ['permission' => 'employees.create']);
         $r->get('/{id:\d+}/edit', 'AdminEmployeeController@edit', ['permission' => 'employees.edit']);
+        $r->get('/{id:\d+}/id-card', 'AdminIdCardController@employee', ['permission' => 'employees.view']);
         $r->post('/{id:\d+}', 'AdminEmployeeController@update', ['permission' => 'employees.edit']);
         $r->post('/{id:\d+}/toggle', 'AdminEmployeeController@toggle', ['permission' => 'employees.edit']);
     });
@@ -48,11 +53,27 @@ $router->group(['guard' => 'admin'], function (Router $r) {
     $r->group(['prefix' => '/categories'], function (Router $r) {
         $r->get('/', 'AdminCategoryController@index', ['permission' => 'categories.view']);
         $r->get('/export', 'AdminCategoryController@export', ['permission' => 'categories.export']);
+        $r->get('/requests', 'AdminCategoryRequestController@index', ['permission' => 'categories.view']);
+        $r->post('/requests/{id:\d+}', 'AdminCategoryRequestController@decide', ['permission' => 'categories.create']);
         $r->get('/create', 'AdminCategoryController@create', ['permission' => 'categories.create']);
         $r->post('/', 'AdminCategoryController@store', ['permission' => 'categories.create']);
         $r->get('/{id:\d+}/edit', 'AdminCategoryController@edit', ['permission' => 'categories.edit']);
         $r->post('/{id:\d+}', 'AdminCategoryController@update', ['permission' => 'categories.edit']);
+        $r->get('/{id:\d+}/delete', 'AdminCategoryController@confirmDelete', ['permission' => 'categories.delete']);
         $r->post('/{id:\d+}/delete', 'AdminCategoryController@destroy', ['permission' => 'categories.delete']);
+    });
+
+    // Catalog: product types and the fields each type shows on the product form
+    $r->group(['prefix' => '/product-types'], function (Router $r) {
+        $r->get('/', 'AdminProductTypeController@index', ['permission' => 'product_types.view']);
+        $r->post('/', 'AdminProductTypeController@storeType', ['permission' => 'product_types.edit']);
+        $r->get('/{id:\d+}', 'AdminProductTypeController@show', ['permission' => 'product_types.view']);
+        $r->post('/{id:\d+}', 'AdminProductTypeController@updateType', ['permission' => 'product_types.edit']);
+        $r->post('/{id:\d+}/delete', 'AdminProductTypeController@destroyType', ['permission' => 'product_types.edit']);
+        $r->post('/{id:\d+}/fields', 'AdminProductTypeController@storeField', ['permission' => 'product_types.edit']);
+        $r->post('/{id:\d+}/fields/{fid:\d+}', 'AdminProductTypeController@updateField', ['permission' => 'product_types.edit']);
+        $r->post('/{id:\d+}/fields/{fid:\d+}/delete', 'AdminProductTypeController@destroyField', ['permission' => 'product_types.edit']);
+        $r->post('/{id:\d+}/fields/{fid:\d+}/move', 'AdminProductTypeController@moveField', ['permission' => 'product_types.edit']);
     });
 
     // Catalog: brands / companies
@@ -70,14 +91,20 @@ $router->group(['guard' => 'admin'], function (Router $r) {
     $r->group(['prefix' => '/products'], function (Router $r) {
         $r->get('/', 'AdminProductController@index', ['permission' => 'products.view']);
         $r->get('/export', 'AdminProductController@export', ['permission' => 'products.export']);
+        $r->get('/export-package', 'AdminProductController@exportPackage', ['permission' => 'products.export']); // ZIP for another copy of the shop (local → live)
         $r->get('/import', 'AdminProductController@importForm', ['permission' => 'products.import']);
         $r->post('/import', 'AdminProductController@import', ['permission' => 'products.import']);
         $r->get('/import/template', 'AdminProductController@template', ['permission' => 'products.import']);
+        $r->get('/approvals', 'AdminProductApprovalController@index', ['permission' => 'products.approve']);
+        $r->post('/approvals', 'AdminProductApprovalController@decide', ['permission' => 'products.approve']);
         $r->get('/create', 'AdminProductController@create', ['permission' => 'products.create']);
+        $r->post('/preview', 'AdminProductController@preview', ['permission' => 'products.view']); // live preview (nothing saved)
+        $r->get('/preview/{token:[a-f0-9]+}', 'AdminProductController@previewShow', ['permission' => 'products.view']);
         $r->post('/', 'AdminProductController@store', ['permission' => 'products.create']);
         $r->get('/{id:\d+}/edit', 'AdminProductController@edit', ['permission' => 'products.edit']);
         $r->post('/{id:\d+}', 'AdminProductController@update', ['permission' => 'products.edit']);
         $r->post('/{id:\d+}/delete', 'AdminProductController@destroy', ['permission' => 'products.delete']);
+        $r->post('/bulk', 'AdminProductController@bulk', ['permission' => 'products.view']); // each action checks its own permission
     });
 
     // Inventory
@@ -150,12 +177,17 @@ $router->group(['guard' => 'admin'], function (Router $r) {
         $r->get('/{id:\d+}', 'AdminOrderController@show', ['permission' => 'orders.view']);
         $r->get('/{id:\d+}/invoice', 'AdminOrderController@invoice', ['permission' => 'orders.view']);
         $r->post('/{id:\d+}/status', 'AdminOrderController@status', ['permission' => 'orders.update_status']);
+        $r->post('/{id:\d+}/courier', 'AdminOrderController@courier', ['permission' => 'shipments.create']);
         $r->post('/{id:\d+}/splits/{splitId:\d+}/status', 'AdminOrderController@splitStatus', ['permission' => 'orders.update_status']);
         $r->post('/{id:\d+}/note', 'AdminOrderController@note', ['permission' => 'orders.edit']);
+        $r->post('/{id:\d+}/details', 'AdminOrderController@details', ['permission' => 'orders.edit']);
+        $r->post('/{id:\d+}/items', 'AdminOrderController@items', ['permission' => 'orders.edit']);
+        $r->post('/{id:\d+}/delete', 'AdminOrderController@destroy', ['permission' => 'orders.delete']);
         $r->post('/{id:\d+}/prescription', 'AdminOrderController@prescription', ['permission' => 'prescriptions.verify']);
         $r->post('/{id:\d+}/payments/{paymentId:\d+}', 'AdminOrderController@payment', ['permission' => 'orders.edit|payments.edit']);
         $r->post('/{id:\d+}/return', 'AdminOrderController@returnDecision', ['permission' => 'refunds.approve']);
         $r->post('/{id:\d+}/refunded', 'AdminOrderController@refunded', ['permission' => 'refunds.approve']);
+        $r->post('/{id:\d+}/refund', 'AdminOrderController@refund', ['permission' => 'refunds.approve']);
     });
 
     // Prescriptions, refunds
@@ -179,6 +211,7 @@ $router->group(['guard' => 'admin'], function (Router $r) {
     $r->group(['prefix' => '/offers'], function (Router $r) {
         $r->get('/', 'AdminOfferController@index', ['permission' => 'offers.view']);
         $r->get('/create', 'AdminOfferController@create', ['permission' => 'offers.create']);
+        $r->get('/lookup/products', 'AdminOfferController@lookupProducts', ['permission' => 'offers.create|offers.edit']);
         $r->post('/', 'AdminOfferController@store', ['permission' => 'offers.create']);
         $r->get('/{id:\d+}/edit', 'AdminOfferController@edit', ['permission' => 'offers.view']);
         $r->post('/{id:\d+}', 'AdminOfferController@update', ['permission' => 'offers.edit']);
@@ -210,6 +243,18 @@ $router->group(['guard' => 'admin'], function (Router $r) {
         $r->post('/{id:\d+}/toggle', 'AdminBannerController@toggle', ['permission' => 'banners.edit']);
         $r->post('/{id:\d+}/delete', 'AdminBannerController@destroy', ['permission' => 'banners.delete']);
     });
+    // Named sliders (each with its own slides; slides use the banner form with ?slider=ID)
+    $r->group(['prefix' => '/sliders'], function (Router $r) {
+        $r->get('/', 'AdminSliderController@index', ['permission' => 'banners.view']);
+        $r->get('/create', 'AdminSliderController@create', ['permission' => 'banners.create']);
+        $r->post('/', 'AdminSliderController@store', ['permission' => 'banners.create']);
+        $r->get('/{id:\d+}', 'AdminSliderController@show', ['permission' => 'banners.view']);
+        $r->get('/{id:\d+}/edit', 'AdminSliderController@edit', ['permission' => 'banners.edit']);
+        $r->post('/{id:\d+}', 'AdminSliderController@update', ['permission' => 'banners.edit']);
+        $r->post('/{id:\d+}/toggle', 'AdminSliderController@toggle', ['permission' => 'banners.edit']);
+        $r->post('/{id:\d+}/reorder', 'AdminSliderController@reorder', ['permission' => 'banners.edit']);
+        $r->post('/{id:\d+}/delete', 'AdminSliderController@destroy', ['permission' => 'banners.delete']);
+    });
 
     // Settings: general, orders & payments, SMS, email, notifications, backup
     $r->get('/settings', 'AdminSettingController@home', ['permission' => 'settings.view']);
@@ -228,15 +273,39 @@ $router->group(['guard' => 'admin'], function (Router $r) {
     $r->post('/settings/sms', 'AdminMessagingController@saveSms', ['permission' => 'settings.edit']);
     $r->get('/settings/email', 'AdminMessagingController@email', ['permission' => 'settings.view']);
     $r->post('/settings/email', 'AdminMessagingController@saveEmail', ['permission' => 'settings.edit']);
+
+    // AI chat (website + WhatsApp): inbox and settings
+    $r->get('/ai-chat', 'AdminAiChatController@index', ['permission' => 'ai_chat.view']);
+    $r->get('/ai-chat/{id:\d+}', 'AdminAiChatController@show', ['permission' => 'ai_chat.view']);
+    $r->get('/ai-chat/{id:\d+}/poll', 'AdminAiChatController@poll', ['permission' => 'ai_chat.view']);
+    $r->post('/ai-chat/{id:\d+}/reply', 'AdminAiChatController@reply', ['permission' => 'ai_chat.reply']);
+    $r->post('/ai-chat/{id:\d+}/action', 'AdminAiChatController@action', ['permission' => 'ai_chat.reply']);
+    $r->get('/settings/ai-chat', 'AdminAiChatController@settings', ['permission' => 'ai_chat.configure']);
+    $r->post('/settings/ai-chat', 'AdminAiChatController@saveSettings', ['permission' => 'ai_chat.configure']);
+    $r->post('/settings/ai-chat/test', 'AdminAiChatController@test', ['permission' => 'ai_chat.configure']);
+    $r->get('/settings/seo', 'AdminSeoController@index', ['permission' => 'settings.view']);
+    $r->post('/settings/seo/write', 'AdminSeoController@write', ['permission' => 'settings.edit']);
+    $r->get('/settings/code', 'AdminSiteCodeController@index', ['permission' => 'settings.view']);
+    $r->post('/settings/code', 'AdminSiteCodeController@save', ['permission' => 'settings.edit']); // custom code: super admin only (checked inside)
+    $r->get('/settings/go-live', 'AdminGoLiveController@index', ['permission' => 'settings.view']);
+    $r->get('/settings/email-templates', 'AdminEmailTemplateController@index', ['permission' => 'settings.view']);
+    $r->get('/settings/email-templates/{key:[a-z_]+}', 'AdminEmailTemplateController@edit', ['permission' => 'settings.view']);
+    $r->post('/settings/email-templates/{key:[a-z_]+}', 'AdminEmailTemplateController@update', ['permission' => 'settings.edit']);
+    $r->post('/settings/email-templates/{key:[a-z_]+}/reset', 'AdminEmailTemplateController@reset', ['permission' => 'settings.edit']);
+    $r->get('/settings/email-templates/{key:[a-z_]+}/preview', 'AdminEmailTemplateController@preview', ['permission' => 'settings.view']);
+    $r->post('/settings/email-templates/{key:[a-z_]+}/test', 'AdminEmailTemplateController@test', ['permission' => 'settings.edit']);
     $r->get('/settings/notifications', 'AdminMessagingController@notifications', ['permission' => 'settings.view']);
     $r->post('/settings/notifications', 'AdminMessagingController@saveNotifications', ['permission' => 'settings.edit']);
     $r->post('/settings/test', 'AdminMessagingController@test', ['permission' => 'settings.edit']);
+    $r->post('/settings/integrations/save', 'AdminMessagingController@saveDefaults', ['permission' => 'settings.edit']); // email + courier setup → permanent default (super admin, checked inside)
     $r->get('/settings/backup', 'AdminBackupController@index', ['permission' => 'settings.backup']);
     $r->post('/settings/backup', 'AdminBackupController@create', ['permission' => 'settings.backup']);
     $r->get('/settings/backup/download/{name:[a-z0-9-]+\.sql\.gz}', 'AdminBackupController@download', ['permission' => 'settings.backup']);
     $r->post('/settings/backup/delete/{name:[a-z0-9-]+\.sql\.gz}', 'AdminBackupController@destroy', ['permission' => 'settings.backup']);
     $r->post('/settings/backup/restore', 'AdminBackupController@restore', ['permission' => 'settings.backup']);
     $r->post('/settings/backup/schedule', 'AdminBackupController@schedule', ['permission' => 'settings.backup']);
+    $r->get('/settings/demo-data', 'AdminDemoDataController@index', ['permission' => 'settings.backup']);
+    $r->post('/settings/demo-data', 'AdminDemoDataController@wipe', ['permission' => 'settings.backup']);
     $r->get('/messages', 'AdminMessagingController@log', ['permission' => 'notifications.view']);
     $r->post('/messages/retry', 'AdminMessagingController@retry', ['permission' => 'notifications.send']);
 
@@ -249,6 +318,10 @@ $router->group(['guard' => 'admin'], function (Router $r) {
         $r->post('/{id:\d+}', 'AdminPageController@update', ['permission' => 'pages.edit']);
         $r->post('/{id:\d+}/delete', 'AdminPageController@destroy', ['permission' => 'pages.delete']);
     });
+    $r->get('/contact-messages', 'AdminContactMessageController@index', ['permission' => 'contact_messages.view']);
+    $r->get('/contact-messages/{id:\d+}', 'AdminContactMessageController@show', ['permission' => 'contact_messages.view']);
+    $r->post('/contact-messages/{id:\d+}', 'AdminContactMessageController@update', ['permission' => 'contact_messages.edit']);
+    $r->post('/contact-messages/{id:\d+}/delete', 'AdminContactMessageController@destroy', ['permission' => 'contact_messages.delete']);
     $r->get('/faqs', 'AdminFaqController@index', ['permission' => 'pages.view']);
     $r->post('/faqs', 'AdminFaqController@save', ['permission' => 'pages.edit|pages.create']);
     $r->post('/faqs/{id:\d+}/delete', 'AdminFaqController@destroy', ['permission' => 'pages.delete']);
@@ -262,9 +335,34 @@ $router->group(['guard' => 'admin'], function (Router $r) {
     });
 
     // Support tickets + review moderation
+    // Visual page builder (Home, Store, CMS pages): containers → columns → widgets
+    $r->get('/builder', 'AdminBuilderController@index', ['permission' => 'page_builder.view']);
+    $r->post('/builder/pages', 'AdminBuilderController@createPage', ['permission' => 'page_builder.create']);
+    $r->get('/builder/edit', 'AdminBuilderController@editor', ['permission' => 'page_builder.edit']);
+    $r->post('/builder/draft', 'AdminBuilderController@draft', ['permission' => 'page_builder.edit']);
+    $r->post('/builder/publish', 'AdminBuilderController@publish', ['permission' => 'page_builder.edit']);
+    $r->post('/builder/unpublish', 'AdminBuilderController@unpublish', ['permission' => 'page_builder.edit']);
+    $r->get('/builder/revisions', 'AdminBuilderController@revisions', ['permission' => 'page_builder.view']);
+    $r->get('/builder/template', 'AdminBuilderController@template', ['permission' => 'page_builder.edit']);
+    $r->post('/builder/upload', 'AdminBuilderController@upload', ['permission' => 'page_builder.edit']);
+    $r->get('/builder/products', 'AdminBuilderController@products', ['permission' => 'page_builder.view']);
+
     // Page builder (sections on any storefront page)
     $r->get('/page-builder', 'AdminPageBuilderController@index', ['permission' => 'page_builder.view']);
     $r->get('/page-builder/create', 'AdminPageBuilderController@create', ['permission' => 'page_builder.create']);
+    $r->post('/page-builder/preview', 'AdminPageBuilderController@preview', ['permission' => 'page_builder.view']); // live preview (nothing saved)
+    $r->get('/page-builder/preview/{token:[a-f0-9]+}', 'AdminPageBuilderController@previewShow', ['permission' => 'page_builder.view']);
+    $r->post('/page-builder/reorder', 'AdminPageBuilderController@reorder', ['permission' => 'page_builder.edit']);
+    $r->get('/page-builder/templates', 'AdminPageBuilderController@templates', ['permission' => 'page_builder.view']);
+    $r->post('/page-builder/templates/from-page', 'AdminPageBuilderController@savePageTemplate', ['permission' => 'page_builder.create']);
+    $r->post('/page-builder/templates/import', 'AdminPageBuilderController@importTemplate', ['permission' => 'page_builder.create']);
+    $r->post('/page-builder/templates/{id:\d+}/insert', 'AdminPageBuilderController@insertTemplate', ['permission' => 'page_builder.create']);
+    $r->post('/page-builder/templates/{id:\d+}/rename', 'AdminPageBuilderController@renameTemplate', ['permission' => 'page_builder.edit']);
+    $r->post('/page-builder/templates/{id:\d+}/delete', 'AdminPageBuilderController@deleteTemplate', ['permission' => 'page_builder.delete']);
+    $r->get('/page-builder/templates/{id:\d+}/export', 'AdminPageBuilderController@exportTemplate', ['permission' => 'page_builder.view']);
+    $r->post('/page-builder/{id:\d+}/template', 'AdminPageBuilderController@saveSectionTemplate', ['permission' => 'page_builder.create']);
+    $r->get('/page-builder/revisions', 'AdminPageBuilderController@revisions', ['permission' => 'page_builder.view']);
+    $r->post('/page-builder/revisions/{id:\d+}/restore', 'AdminPageBuilderController@restore', ['permission' => 'page_builder.edit']);
     $r->post('/page-builder', 'AdminPageBuilderController@store', ['permission' => 'page_builder.create']);
     $r->get('/page-builder/{id:\d+}/edit', 'AdminPageBuilderController@edit', ['permission' => 'page_builder.edit']);
     $r->post('/page-builder/{id:\d+}', 'AdminPageBuilderController@update', ['permission' => 'page_builder.edit']);
@@ -296,10 +394,16 @@ $router->group(['guard' => 'admin'], function (Router $r) {
     $r->group(['prefix' => '/customers'], function (Router $r) {
         $r->get('/', 'AdminCustomerController@index', ['permission' => 'customers.view']);
         $r->get('/export', 'AdminCustomerController@export', ['permission' => 'customers.export']);
+        $r->get('/export-package', 'AdminCustomerController@exportPackage', ['permission' => 'customers.export']); // for another copy of the shop (local → live)
+        $r->get('/import', 'AdminCustomerController@importForm', ['permission' => 'customers.create']);
+        $r->post('/import', 'AdminCustomerController@import', ['permission' => 'customers.create']);
         $r->get('/create', 'AdminCustomerController@create', ['permission' => 'customers.create']);
+        $r->get('/message', 'AdminCustomerMessageController@compose', ['permission' => 'notifications.send']);
+        $r->post('/message', 'AdminCustomerMessageController@send', ['permission' => 'notifications.send']);
         $r->post('/', 'AdminCustomerController@store', ['permission' => 'customers.create']);
         $r->get('/{id:\d+}', 'AdminCustomerController@show', ['permission' => 'customers.view']);
         $r->post('/{id:\d+}/status', 'AdminCustomerController@status', ['permission' => 'customers.edit']);
+        $r->post('/{id:\d+}/update', 'AdminCustomerController@update', ['permission' => 'customers.edit']);
         $r->post('/{id:\d+}/password', 'AdminCustomerController@password', ['permission' => 'customers.edit']);
         $r->post('/{id:\d+}/delete', 'AdminCustomerController@destroy', ['permission' => 'customers.delete']);
     });
@@ -314,6 +418,14 @@ $router->group(['guard' => 'admin'], function (Router $r) {
     $r->post('/reviews/moderate', 'AdminReviewController@moderate', ['permission' => 'reviews.moderate']);
     $r->post('/reviews/settings', 'AdminReviewController@settings', ['permission' => 'reviews.moderate']);
     // Vendor types (Pharmacy, Grocery, Beauty ...): sign-up documents, rules, default commission
+    $r->get('/store-sections', 'AdminStoreSectionController@index', ['permission' => 'store_sections.view']);
+    $r->get('/store-sections/create', 'AdminStoreSectionController@create', ['permission' => 'store_sections.create']);
+    $r->post('/store-sections', 'AdminStoreSectionController@store', ['permission' => 'store_sections.create']);
+    $r->post('/store-sections/reorder', 'AdminStoreSectionController@reorder', ['permission' => 'store_sections.edit']);
+    $r->get('/store-sections/{id:\d+}/edit', 'AdminStoreSectionController@edit', ['permission' => 'store_sections.edit']);
+    $r->post('/store-sections/{id:\d+}', 'AdminStoreSectionController@update', ['permission' => 'store_sections.edit']);
+    $r->post('/store-sections/{id:\d+}/toggle', 'AdminStoreSectionController@toggle', ['permission' => 'store_sections.edit']);
+    $r->post('/store-sections/{id:\d+}/delete', 'AdminStoreSectionController@destroy', ['permission' => 'store_sections.delete']);
     $r->get('/vendor-types', 'AdminVendorTypeController@index', ['permission' => 'vendor_types.view']);
     $r->get('/vendor-types/create', 'AdminVendorTypeController@create', ['permission' => 'vendor_types.create']);
     $r->post('/vendor-types', 'AdminVendorTypeController@store', ['permission' => 'vendor_types.create']);
@@ -323,7 +435,12 @@ $router->group(['guard' => 'admin'], function (Router $r) {
     // Vendors
     $r->group(['prefix' => '/vendors'], function (Router $r) {
         $r->get('/', 'AdminVendorController@index', ['permission' => 'vendors.view']);
+        $r->get('/create', 'AdminVendorController@create', ['permission' => 'vendors.create']);
+        $r->post('/create', 'AdminVendorController@store', ['permission' => 'vendors.create']);
+        $r->get('/{id:\d+}/edit', 'AdminVendorController@edit', ['permission' => 'vendors.edit']);
+        $r->post('/{id:\d+}/edit', 'AdminVendorController@update', ['permission' => 'vendors.edit']);
         $r->get('/{id:\d+}', 'AdminVendorController@show', ['permission' => 'vendors.view']);
+        $r->get('/{id:\d+}/id-card', 'AdminIdCardController@vendor', ['permission' => 'vendors.view']);
         $r->post('/{id:\d+}/status', 'AdminVendorController@status', ['permission' => 'vendors.approve']);
         $r->post('/{id:\d+}/commission', 'AdminVendorController@commission', ['permission' => 'commissions.edit']);
         $r->post('/{id:\d+}/type', 'AdminVendorController@type', ['permission' => 'vendors.edit']);
@@ -363,6 +480,57 @@ $router->group(['guard' => 'admin'], function (Router $r) {
         $r->get('/{key:ledger|payouts|cod|refunds|vat}', 'AdminReportController@show', ['permission' => 'accounting.view']);
         $r->get('/{key:ledger|payouts|cod|refunds|vat}/export', 'AdminReportController@export', ['permission' => 'accounting.export']);
     });
+    // Business finance: investment, investors, expenses, COD money, cash & bank, financial reports
+    $r->group(['prefix' => '/finance'], function (Router $r) {
+        $r->get('/', 'FinanceController@dashboard', ['permission' => 'finance.view']);
+        // investors
+        $r->get('/investors', 'FinInvestmentController@investors', ['permission' => 'investors.view']);
+        $r->post('/investors', 'FinInvestmentController@saveInvestor', ['permission' => 'investors.edit']);
+        $r->get('/investors/{id:\d+}', 'FinInvestmentController@investor', ['permission' => 'investors.view']);
+        // investments / withdrawals
+        $r->get('/investments', 'FinInvestmentController@index', ['permission' => 'investments.view']);
+        $r->get('/investments/create', 'FinInvestmentController@create', ['permission' => 'investments.create']);
+        $r->post('/investments', 'FinInvestmentController@store', ['permission' => 'investments.create']);
+        $r->get('/investments/{id:\d+}', 'FinInvestmentController@show', ['permission' => 'investments.view']);
+        $r->get('/investments/{id:\d+}/receipt', 'FinInvestmentController@receipt', ['permission' => 'investments.view']);
+        $r->get('/investments/{id:\d+}/edit', 'FinInvestmentController@edit', ['permission' => 'investments.edit']);
+        $r->post('/investments/{id:\d+}', 'FinInvestmentController@update', ['permission' => 'investments.edit']);
+        $r->post('/investments/{id:\d+}/reverse', 'FinInvestmentController@reverse', ['permission' => 'investments.edit']);
+        // expenses
+        $r->get('/expenses', 'FinExpenseController@index', ['permission' => 'expenses.view']);
+        $r->get('/expenses/create', 'FinExpenseController@create', ['permission' => 'expenses.create']);
+        $r->post('/expenses', 'FinExpenseController@store', ['permission' => 'expenses.create']);
+        $r->get('/expenses/{id:\d+}', 'FinExpenseController@show', ['permission' => 'expenses.view']);
+        $r->get('/expenses/{id:\d+}/receipt', 'FinExpenseController@receipt', ['permission' => 'expenses.view']);
+        $r->get('/expenses/{id:\d+}/edit', 'FinExpenseController@edit', ['permission' => 'expenses.edit']);
+        $r->post('/expenses/{id:\d+}', 'FinExpenseController@update', ['permission' => 'expenses.edit']);
+        $r->post('/expenses/{id:\d+}/approve', 'FinExpenseController@approve', ['permission' => 'expenses.approve']);
+        $r->post('/expenses/{id:\d+}/reject', 'FinExpenseController@reject', ['permission' => 'expenses.approve']);
+        $r->post('/expenses/{id:\d+}/reverse', 'FinExpenseController@reverse', ['permission' => 'expenses.approve']);
+        $r->post('/expenses/{id:\d+}/delete', 'FinExpenseController@destroy', ['permission' => 'expenses.delete']);
+        // COD money
+        $r->get('/cod', 'FinCodController@index', ['permission' => 'cod_collections.view']);
+        $r->get('/cod/{id:\d+}', 'FinCodController@show', ['permission' => 'cod_collections.view']);
+        $r->post('/cod/handover', 'FinCodController@handover', ['permission' => 'cod_collections.edit']);
+        $r->post('/cod/deposit', 'FinCodController@deposit', ['permission' => 'cod_collections.edit']);
+        $r->post('/cod/reconcile', 'FinCodController@reconcile', ['permission' => 'cod_collections.edit']);
+        $r->post('/cod/{id:\d+}/undo-deposit', 'FinCodController@undoDeposit', ['permission' => 'cod_collections.edit']);
+        $r->post('/cod/{id:\d+}/unreconcile', 'FinCodController@unreconcile', ['permission' => 'cod_collections.edit']);
+        // cash & bank accounts + ledger
+        $r->get('/accounts', 'FinanceController@accounts', ['permission' => 'fin_accounts.view']);
+        $r->post('/accounts', 'FinanceController@saveAccount', ['permission' => 'fin_accounts.edit']);
+        $r->get('/accounts/{id:\d+}', 'FinanceController@account', ['permission' => 'fin_accounts.view']);
+        $r->post('/transactions', 'FinanceController@storeTxn', ['permission' => 'fin_accounts.edit']);
+        $r->get('/transactions', 'FinanceController@transactions', ['permission' => 'fin_accounts.view']);
+        $r->post('/transactions/{id:\d+}/reverse', 'FinanceController@reverseTxn', ['permission' => 'fin_accounts.edit']);
+        // calculator (everything is worked out in the browser)
+        $r->get('/calculator', 'FinanceController@calculator', ['permission' => 'fin_calculator.view']);
+        // reports
+        $r->get('/reports', 'FinanceController@reports', ['permission' => 'fin_reports.view']);
+        $r->get('/reports/{key:[a-z]+}', 'FinanceController@report', ['permission' => 'fin_reports.view']);
+        $r->get('/reports/{key:[a-z]+}/export', 'FinanceController@exportReport', ['permission' => 'fin_reports.export']);
+    });
+
     // Shipping (zones, rates, districts), couriers, shipments, COD
     $r->get('/shipping', 'AdminShippingController@index', ['permission' => 'shipping.view']);
     $r->post('/shipping/zones', 'AdminShippingController@saveZones', ['permission' => 'shipping.edit']);
@@ -374,6 +542,7 @@ $router->group(['guard' => 'admin'], function (Router $r) {
     $r->post('/couriers/mock-mode', 'AdminCourierController@mockMode', ['permission' => 'couriers.edit']);
     $r->post('/couriers/{id:\d+}', 'AdminCourierController@update', ['permission' => 'couriers.edit']);
     $r->post('/couriers/{id:\d+}/test', 'AdminCourierController@test', ['permission' => 'couriers.edit']);
+    $r->post('/couriers/{id:\d+}/default', 'AdminCourierController@makeDefault', ['permission' => 'couriers.edit']);
     $r->group(['prefix' => '/shipments'], function (Router $r) {
         $r->get('/', 'AdminShipmentController@index', ['permission' => 'shipments.view']);
         $r->get('/export', 'AdminShipmentController@export', ['permission' => 'shipments.export']);

@@ -18,9 +18,24 @@ final class Guest
         return (bool) setting('guest_checkout_enabled', true);
     }
 
-    public static function otpRequired(): bool
+    /**
+     * Must a guest confirm the contact with a one-time code before ordering?
+     * With $type ('phone' | 'email'): only when that code can really be delivered - a mobile number needs a working
+     * SMS gateway, an email address a working mail setup (SMTP). So with only email set up (free), email guests get a
+     * code and mobile guests can still order; nobody is ever stuck waiting for a code that cannot arrive.
+     */
+    public static function otpRequired(?string $type = null): bool
     {
-        return (bool) setting('guest_otp_required', true);
+        if (!(bool) setting('guest_otp_required', true)) {
+            return false;
+        }
+        if ($type === 'phone') {
+            return Messenger::smsDriver() !== 'log';
+        }
+        if ($type === 'email') {
+            return Messenger::mailDriver() !== 'log';
+        }
+        return true;
     }
 
     public static function defaultContact(): string

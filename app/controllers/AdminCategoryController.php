@@ -103,23 +103,107 @@ class AdminCategoryController extends Controller
         redirect('admin/categories');
     }
 
+    /** Delete screen: shows what is inside the category and asks what to do with it. */
+    public function confirmDelete(string $id): void
+    {
+        $cat = $this->findCategory((int) $id);
+        $subtree = array_values(array_diff(Category::descendantIds((int) $cat['id']), [(int) $cat['id']])); // everything below it
+        $ids = array_merge([(int) $cat['id']], $subtree);
+        $in = implode(',', array_map('intval', $ids));
+        $this->view('admin/categories/delete', [
+            'title'    => __('cat_delete_title', ['name' => Category::label($cat)]),
+            'cat'      => $cat,
+            'subCount' => count($subtree),
+            'children' => (int) $this->db->fetchColumn('SELECT COUNT(*) FROM categories WHERE parent_id = :p', ['p' => (int) $cat['id']]),
+            'products' => (int) $this->db->fetchColumn("SELECT COUNT(*) FROM products WHERE deleted_at IS NULL AND category_id IN ({$in})"),
+            'ordered'  => (int) $this->db->fetchColumn("SELECT COUNT(DISTINCT p.id) FROM products p JOIN order_items oi ON oi.product_id = p.id WHERE p.deleted_at IS NULL AND p.category_id IN ({$in})"),
+            'targets'  => array_filter(Category::allById(true), static fn($c) => !in_array((int) $c['id'], $ids, true)),
+            'parent'   => $cat['parent_id'] !== null ? (Category::allById()[(int) $cat['parent_id']] ?? null) : null,
+        ], 'admin');
+    }
+
+    /**
+     * Delete a category. Its subcategories are moved (to the parent or another category) or deleted with it;
+     * its products (also those in deleted subcategories) are moved to another category or deleted
+     * (products that were ever ordered are archived so order history stays complete).
+     */
     public function destroy(string $id): void
     {
         $cat = $this->findCategory((int) $id);
+        $back = 'admin/categories/' . (int) $cat['id'] . '/delete';
+        $childAction = Helpers::str('children_action') === 'delete' ? 'delete' : 'move';
+        $productAction = Helpers::str('products_action') === 'delete' ? 'delete' : 'move';
+        $subtree = array_values(array_diff(Category::descendantIds((int) $cat['id']), [(int) $cat['id']])); // everything below it
+        $directChildren = array_map('intval', array_column($this->db->fetchAll('SELECT id FROM categories WHERE parent_id = :p', ['p' => (int) $cat['id']]), 'id'));
+        // categories that disappear: this one, plus all below it when subcategories are deleted too
+        $removing = $childAction === 'delete' ? array_merge([(int) $cat['id']], $subtree) : [(int) $cat['id']];
         $all = Category::allById(true);
-        $children = (int) $all[$cat['id']]['children_count'];
-        $products = (int) $all[$cat['id']]['products_count'];
-        if ($children > 0) {
-            flash('error', __('category_has_children', ['name' => $cat['name_en'], 'n' => num($children)]));
-            redirect('admin/categories');
+
+        $childTarget = null;
+        if ($directChildren && $childAction === 'move') {
+            $t = Helpers::str('children_target'); // '' = top level
+            if ($t !== '') {
+                $childTarget = (int) $t;
+                if (!isset($all[$childTarget]) || in_array($childTarget, array_merge([(int) $cat['id']], $subtree), true)) {
+                    flash('error', __('cat_bad_target'));
+                    redirect($back);
+                }
+            }
         }
-        if ($products > 0) {
-            flash('error', __('category_has_products', ['name' => $cat['name_en'], 'n' => num($products)]));
-            redirect('admin/categories');
+        $productIds = array_map('intval', array_column($this->db->fetchAll(
+            'SELECT id FROM products WHERE deleted_at IS NULL AND category_id IN (' . implode(',', array_map('intval', $removing)) . ')'
+        ), 'id'));
+        $productTarget = null;
+        if ($productIds) {
+            if ($productAction === 'delete') {
+                if (!can('products.delete')) {
+                    flash('error', __('cat_need_product_delete'));
+                    redirect($back);
+                }
+            } else {
+                $productTarget = (int) Helpers::str('products_target');
+                if (!isset($all[$productTarget]) || in_array($productTarget, $removing, true)) {
+                    flash('error', __('cat_pick_product_target'));
+                    redirect($back);
+                }
+            }
         }
-        Category::deleteById((int) $cat['id']);
-        Upload::delete($cat['image']);
-        flash('success', __('category_deleted', ['name' => $cat['name_en']]));
+        @set_time_limit(600);
+
+        $images = [];
+        $archived = $deleted = 0;
+        $this->db->transaction(function (Database $db) use ($cat, $childAction, $directChildren, $childTarget, $removing, $productIds, $productAction, $productTarget, $all, &$images, &$archived, &$deleted): void {
+            if ($productIds) {
+                if ($productAction === 'move') {
+                    foreach (array_chunk($productIds, 500) as $chunk) {
+                        $db->query('UPDATE products SET category_id = ' . (int) $productTarget . ' WHERE id IN (' . implode(',', $chunk) . ')');
+                    }
+                } else {
+                    foreach ($productIds as $pid) {
+                        Product::remove($pid) === 'archived' ? $archived++ : $deleted++;
+                    }
+                }
+            }
+            if ($directChildren && $childAction === 'move') {
+                $db->query('UPDATE categories SET parent_id = ' . ($childTarget === null ? 'NULL' : (int) $childTarget) . ' WHERE parent_id = ' . (int) $cat['id']);
+            }
+            // deepest first so parents are removed after their children
+            foreach (array_reverse($removing) as $cid) {
+                if (!empty($all[$cid]['image'])) {
+                    $images[] = $all[$cid]['image'];
+                }
+                Category::deleteById($cid);
+            }
+        });
+        Category::clearCache();
+        foreach ($images as $img) {
+            Upload::delete($img);
+        }
+        Audit::log('categories.delete_tree', 'categories', (int) $cat['id'], ['name' => $cat['name_en']], [
+            'categories_removed' => count($removing), 'subcategories' => $childAction, 'products' => count($productIds),
+            'products_action' => $productAction, 'moved_to' => $productTarget, 'archived' => $archived, 'deleted' => $deleted,
+        ]);
+        flash('success', __('cat_deleted_full', ['name' => $cat['name_en'], 'c' => num(count($removing)), 'p' => num(count($productIds))]));
         redirect('admin/categories');
     }
 
@@ -158,6 +242,8 @@ class AdminCategoryController extends Controller
             'sort_order'       => 'integer|gte:-100000|lte:100000',
             'meta_title'       => 'max:255',
             'meta_description' => 'max:500',
+            'meta_title_bn' => 'max:255',
+            'meta_description_bn' => 'max:500',
         ]);
         $selfId = (int) ($cat['id'] ?? 0);
 
@@ -216,6 +302,8 @@ class AdminCategoryController extends Controller
             'is_active'             => (int) $in['is_active'],
             'meta_title'            => ($in['meta_title'] ?? '') ?: null,
             'meta_description'      => ($in['meta_description'] ?? '') ?: null,
+            'meta_title_bn'         => trim((string) ($in['meta_title_bn'] ?? '')) ?: null,
+            'meta_description_bn'   => trim((string) ($in['meta_description_bn'] ?? '')) ?: null,
         ];
     }
 

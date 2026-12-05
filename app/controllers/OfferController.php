@@ -26,7 +26,8 @@ class OfferController extends Controller
         $ids = array_column(array_merge($flashItems, $offerProducts, $discounted), 'id');
 
         $this->view('shop/offers', [
-            'title'         => __('todays_offers'),
+            'title'         => Seo::forStatic('offers')[0],
+            'metaDescription' => Seo::forStatic('offers')[1],
             'flash'         => $flash,
             'flashItems'    => $flashItems,
             'flashProgress' => $flash ? Storefront::flashProgress((int) $flash['id']) : [],

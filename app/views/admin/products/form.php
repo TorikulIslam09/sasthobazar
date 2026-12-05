@@ -31,7 +31,11 @@ $fieldLabels = [
     'category_id' => __('category'), 'brand_id' => __('brand_company'), 'vendor_id' => __('seller'),
     'min_order_qty' => __('min_order_qty'), 'max_order_qty' => __('max_order_qty'),
     'low_stock_threshold' => __('low_stock_alert'), 'weight_grams' => __('weight_grams'),
+    'source_type' => __('src_title'), 'source_name' => __('src_name'), 'source_ref' => __('src_ref'), 'source_notes' => __('src_notes'),
 ];
+foreach (ProductType::fields($v('product_type')) as $tf) { // labels of the chosen type's fields
+    $fieldLabels[ProductType::inputName($tf)] = ProductType::fieldLabel($tf);
+}
 
 /** One variant row (also used for the JS <template> with $i = '__i__'). */
 $variantRow = static function ($i, array $r) use ($vcls, $verr): string {
@@ -40,6 +44,10 @@ $variantRow = static function ($i, array $r) use ($vcls, $verr): string {
     <tr data-variant-row>
         <td>
             <input type="hidden" name="variants[<?= e($i) ?>][id]" value="<?= e($r['id'] ?? '') ?>">
+            <div class="vopt-cell" data-vopt-cell>
+                <input type="hidden" name="variants[<?= e($i) ?>][options]" value="<?= e($r['options'] ?? '') ?>" data-vopt-value>
+            </div>
+            <?php if ($m = $verr($n, 'options')): ?><div class="invalid-feedback d-block mb-1"><?= e($m) ?></div><?php endif; ?>
             <input class="<?= $vcls($n, 'name_en') ?>" name="variants[<?= e($i) ?>][name_en]" value="<?= e($r['name_en'] ?? '') ?>" maxlength="150" placeholder="<?= e(__('variant_name_ph')) ?>" aria-label="<?= e(__('name_en')) ?>">
             <?php if ($m = $verr($n, 'name_en')): ?><div class="invalid-feedback d-block"><?= e($m) ?></div><?php endif; ?>
             <input class="<?= $vcls($n, 'name_bn') ?> mt-1" name="variants[<?= e($i) ?>][name_bn]" value="<?= e($r['name_bn'] ?? '') ?>" maxlength="150" placeholder="<?= e(__('name_bn')) ?>" aria-label="<?= e(__('name_bn')) ?>">
@@ -99,6 +107,20 @@ $variantRow = static function ($i, array $r) use ($vcls, $verr): string {
         </ul>
     </div>
 <?php endif; ?>
+<?php if ($product && $product['vendor_id']): // who sent this product
+    $seller = Database::getInstance()->fetch('SELECT v.id, v.shop_name, v.shop_name_bn, v.phone, u.name AS owner FROM vendors v LEFT JOIN users u ON u.id = v.user_id WHERE v.id = :v', ['v' => (int) $product['vendor_id']]); ?>
+    <?php if ($seller): ?>
+    <div class="alert <?= $product['status'] === 'pending' ? 'alert-warning' : 'alert-light border' ?> d-flex flex-wrap align-items-center gap-2">
+        <i class="bi bi-shop fs-5"></i>
+        <div class="me-auto"><?= e(__('pa_sent_by')) ?> <a class="fw-bold" href="<?= e(url('admin/vendors/' . (int) $seller['id'])) ?>"><?= e(tr($seller['shop_name_bn'], $seller['shop_name'])) ?></a>
+            <span class="text-muted small">· <?= e((string) $seller['owner']) ?><?= $seller['phone'] ? ' · ' . e($seller['phone']) : '' ?></span>
+            <?php if ($product['status'] === 'pending'): ?><div class="small"><?= e(__('pa_pending_note')) ?></div><?php endif; ?></div>
+        <?php if ($product['status'] === 'pending' && can('products.approve')): ?>
+            <a class="btn btn-sm btn-warning" href="<?= e(url('admin/products/approvals?vendor=' . (int) $seller['id'])) ?>"><i class="bi bi-patch-check"></i> <?= e(__('pa_title')) ?></a>
+        <?php endif; ?>
+    </div>
+    <?php endif; ?>
+<?php endif; ?>
 <?php if ($product && $product['status'] === 'rejected' && $product['rejection_reason']): ?>
     <div class="alert alert-warning"><i class="bi bi-x-octagon"></i> <strong><?= e(__('status_rejected')) ?>:</strong> <?= e($product['rejection_reason']) ?></div>
 <?php endif; ?>
@@ -113,6 +135,17 @@ $variantRow = static function ($i, array $r) use ($vcls, $verr): string {
             <div class="card border-0 shadow-sm mb-3">
                 <div class="card-header bg-white fw-semibold"><i class="bi bi-info-circle"></i> <?= e(__('basic_info')) ?></div>
                 <div class="card-body row g-3">
+                    <div class="col-12">
+                        <label class="form-label fw-semibold" for="product_type"><?= e(__('product_type')) ?> *</label>
+                        <select class="<?= $cls('product_type', 'form-select') ?>" id="product_type" name="product_type" required data-product-type>
+                            <option value=""><?= e(__('pt_select_type')) ?></option>
+                            <?php foreach (ProductType::options($v('product_type')) as $t => $ty): ?>
+                                <option value="<?= e($t) ?>" <?= $v('product_type') === $t ? 'selected' : '' ?>><?= e(ProductType::label($t)) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <?= $err('product_type') ?>
+                        <div class="form-text"><?= e(__('pt_type_help')) ?></div>
+                    </div>
                     <div class="col-md-6">
                         <label class="form-label" for="name_en"><?= e(__('product_name_en')) ?> *</label>
                         <input class="<?= $cls('name_en') ?>" id="name_en" name="name_en" maxlength="255" required value="<?= e($v('name_en')) ?>" data-slug-source="#slug" placeholder="Napa 500 mg Tablet">
@@ -123,32 +156,11 @@ $variantRow = static function ($i, array $r) use ($vcls, $verr): string {
                         <input class="<?= $cls('name_bn') ?>" id="name_bn" name="name_bn" maxlength="255" value="<?= e($v('name_bn')) ?>">
                         <?= $err('name_bn') ?>
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label" for="generic_name"><?= e(__('generic_name')) ?> <span class="text-danger small" data-medicine-only>*</span></label>
-                        <input class="<?= $cls('generic_name') ?>" id="generic_name" name="generic_name" maxlength="255" value="<?= e($v('generic_name')) ?>" placeholder="Paracetamol">
-                        <?= $err('generic_name') ?>
-                    </div>
-                    <div class="col-md-3 col-6">
-                        <label class="form-label" for="strength"><?= e(__('strength')) ?></label>
-                        <input class="<?= $cls('strength') ?>" id="strength" name="strength" maxlength="100" value="<?= e($v('strength')) ?>" placeholder="500 mg">
-                        <?= $err('strength') ?>
-                    </div>
-                    <div class="col-md-3 col-6">
+                    <div class="col-md-4 col-6">
                         <label class="form-label" for="unit"><?= e(__('unit')) ?> *</label>
                         <input class="<?= $cls('unit') ?>" id="unit" name="unit" maxlength="30" required value="<?= e($v('unit', 'pcs')) ?>" list="unitList">
                         <datalist id="unitList"><?php foreach (Product::UNITS as $u): ?><option value="<?= e($u) ?>"><?php endforeach; ?></datalist>
                         <?= $err('unit') ?>
-                    </div>
-                    <div class="col-md-4 col-6">
-                        <label class="form-label" for="dosage_form"><?= e(__('dosage_form')) ?></label>
-                        <input class="<?= $cls('dosage_form') ?>" id="dosage_form" name="dosage_form" maxlength="100" value="<?= e($v('dosage_form')) ?>" list="dosageList">
-                        <datalist id="dosageList"><?php foreach (Product::DOSAGE_FORMS as $d): ?><option value="<?= e($d) ?>"><?php endforeach; ?></datalist>
-                        <?= $err('dosage_form') ?>
-                    </div>
-                    <div class="col-md-4 col-6">
-                        <label class="form-label" for="pack_size"><?= e(__('pack_size')) ?></label>
-                        <input class="<?= $cls('pack_size') ?>" id="pack_size" name="pack_size" maxlength="100" value="<?= e($v('pack_size')) ?>" placeholder="10x10">
-                        <?= $err('pack_size') ?>
                     </div>
                     <div class="col-md-4 col-6">
                         <label class="form-label" for="sku">SKU</label>
@@ -168,24 +180,23 @@ $variantRow = static function ($i, array $r) use ($vcls, $verr): string {
                 </div>
             </div>
 
-            <!-- Details -->
+            <!-- Fields of the chosen product type -->
             <div class="card border-0 shadow-sm mb-3">
-                <div class="card-header bg-white p-0">
-                    <ul class="nav nav-tabs card-header-tabs m-0 px-2 pt-2" role="tablist">
-                        <?php foreach (['description' => 'description', 'usage_instructions' => 'usage_instructions', 'indications' => 'indications', 'side_effects' => 'side_effects'] as $k => $label): ?>
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link <?= $k === 'description' ? 'active' : '' ?> <?= isset($errors[$k]) ? 'text-danger' : '' ?>" data-bs-toggle="tab" data-bs-target="#tab_<?= e($k) ?>" type="button" role="tab"><?= e(__($label)) ?></button>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
+                <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-ui-checks"></i> <?= e(__('pt_type_details')) ?></span>
+                    <?php if (can('product_types.edit')): ?><a class="small fw-normal" href="<?= e(url('admin/product-types')) ?>" target="_blank" rel="noopener"><i class="bi bi-gear"></i> <?= e(__('pt_manage_fields')) ?></a><?php endif; ?>
                 </div>
-                <div class="card-body tab-content">
-                    <?php foreach (['description' => 60000, 'usage_instructions' => 20000, 'indications' => 20000, 'side_effects' => 20000] as $k => $max): ?>
-                        <div class="tab-pane fade <?= $k === 'description' ? 'show active' : '' ?>" id="tab_<?= e($k) ?>" role="tabpanel">
-                            <textarea class="<?= $cls($k) ?>" id="<?= e($k) ?>" name="<?= e($k) ?>" rows="7" maxlength="<?= $max ?>" aria-label="<?= e(__($k)) ?>" placeholder="<?= e(__('ph_' . $k)) ?>"><?= e($v($k)) ?></textarea>
-                            <?= $err($k) ?>
-                        </div>
-                    <?php endforeach; ?>
+                <div class="card-body">
+                    <?= View::partial('admin/products/_type_fields', ['input' => $input, 'errors' => $errors, 'type' => $v('product_type')]) ?>
+                </div>
+            </div>
+
+            <!-- Description -->
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-text-paragraph"></i> <?= e(__('description')) ?></div>
+                <div class="card-body">
+                    <textarea class="<?= $cls('description') ?>" id="description" name="description" rows="7" maxlength="60000" aria-label="<?= e(__('description')) ?>" placeholder="<?= e(__('ph_description')) ?>"><?= e($v('description')) ?></textarea>
+                    <?= $err('description') ?>
                 </div>
             </div>
 
@@ -239,6 +250,21 @@ $variantRow = static function ($i, array $r) use ($vcls, $verr): string {
                 </div>
                 <div class="card-body">
                     <p class="small text-muted mb-2"><?= e(__('variants_help')) ?></p>
+                    <!-- Option groups: Size, Color, ... → the shop shows one row of chips per group -->
+                    <div class="vopt-box mb-3" data-vopt>
+                        <input type="hidden" name="variant_options" value="<?= e($input['variant_options'] ?? '') ?>" data-vopt-input>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <div>
+                                <div class="fw-semibold small"><i class="bi bi-ui-radios-grid"></i> <?= e(__('vopt_title')) ?></div>
+                                <div class="form-text mt-0"><?= e(__('vopt_help')) ?></div>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-vopt-add data-max="<?= Product::MAX_OPTION_GROUPS ?>"><i class="bi bi-plus-lg"></i> <?= e(__('vopt_add')) ?></button>
+                                <button type="button" class="btn btn-sm btn-primary" data-vopt-generate data-max="<?= Product::MAX_VARIANTS ?>"><i class="bi bi-magic"></i> <?= e(__('vopt_generate')) ?></button>
+                            </div>
+                        </div>
+                        <div data-vopt-list></div>
+                    </div>
                     <?php if (isset($errors['variants'])): ?><div class="alert alert-danger py-2 small"><?= e($errors['variants']) ?></div><?php endif; ?>
                     <div class="table-responsive <?= $variants ? '' : 'd-none' ?>" data-variant-table>
                         <table class="table table-sm align-top mb-0 variant-table">
@@ -266,49 +292,62 @@ $variantRow = static function ($i, array $r) use ($vcls, $verr): string {
                 </div>
             </div>
 
-            <!-- Images -->
+            <!-- Images: one sortable gallery (saved + newly chosen photos) -->
+            <?php
+            $hasPrimary = false;
+            foreach ($images as $img) {
+                $hasPrimary = $hasPrimary || ($selectedPrimary !== '' ? $selectedPrimary === 'e' . $img['id'] : (int) $img['is_primary'] === 1);
+            }
+            ?>
             <div class="card border-0 shadow-sm mb-3">
-                <div class="card-header bg-white fw-semibold"><i class="bi bi-images"></i> <?= e(__('images')) ?>
-                    <span class="badge bg-light text-dark border"><?= e(num(count($images))) ?>/<?= e(num(Product::MAX_IMAGES)) ?></span></div>
-                <div class="card-body">
-                    <?php if ($images): ?>
-                        <div class="row g-2 mb-3">
-                            <?php foreach ($images as $img):
-                                $st = $input['_images'][(int) $img['id']] ?? null;
-                                $isPrimary = $selectedPrimary !== '' ? $selectedPrimary === 'e' . $img['id'] : (int) $img['is_primary'] === 1; ?>
-                                <div class="col-6 col-md-4 col-lg-3">
-                                    <div class="border rounded p-2 h-100 image-card <?= ($st['delete'] ?? false) ? 'opacity-50' : '' ?>">
-                                        <a href="<?= e(url($img['path'])) ?>" target="_blank" rel="noopener">
-                                            <img src="<?= e(url($img['path'])) ?>" alt="<?= e($img['alt']) ?>" class="w-100 rounded bg-light" style="aspect-ratio:1;object-fit:contain">
-                                        </a>
-                                        <div class="form-check mt-2 small">
-                                            <input class="form-check-input" type="radio" name="primary_image" id="pi<?= (int) $img['id'] ?>" value="e<?= (int) $img['id'] ?>" <?= $isPrimary ? 'checked' : '' ?>>
-                                            <label class="form-check-label" for="pi<?= (int) $img['id'] ?>"><?= e(__('primary_image')) ?></label>
-                                        </div>
-                                        <input class="form-control form-control-sm mt-1" name="images[<?= (int) $img['id'] ?>][alt]" maxlength="255" value="<?= e($st['alt'] ?? $img['alt']) ?>" placeholder="<?= e(__('alt_text')) ?>" aria-label="<?= e(__('alt_text')) ?>">
-                                        <div class="d-flex align-items-center gap-2 mt-1">
-                                            <input class="form-control form-control-sm" type="number" min="0" style="width:70px" name="images[<?= (int) $img['id'] ?>][sort]" value="<?= e($st['sort'] ?? $img['sort_order']) ?>" title="<?= e(__('sort_order')) ?>" aria-label="<?= e(__('sort_order')) ?>">
-                                            <div class="form-check small mb-0">
-                                                <input class="form-check-input" type="checkbox" id="del<?= (int) $img['id'] ?>" name="images[<?= (int) $img['id'] ?>][delete]" value="1" <?= ($st['delete'] ?? false) ? 'checked' : '' ?> data-image-delete>
-                                                <label class="form-check-label text-danger" for="del<?= (int) $img['id'] ?>"><?= e(__('delete')) ?></label>
-                                            </div>
-                                        </div>
-                                    </div>
+                <div class="card-header bg-white fw-semibold d-flex align-items-center gap-2"><i class="bi bi-images"></i> <?= e(__('images')) ?>
+                    <span class="badge bg-light text-dark border ms-auto" data-pg-counter><?= e(num(count($images))) ?>/<?= e(num(Product::MAX_IMAGES)) ?> <?= e(__('pg_images')) ?></span></div>
+                <div class="card-body" data-pg data-max="<?= Product::MAX_IMAGES ?>" data-max-mb="<?= $maxMb ?>" data-max-px="<?= Product::IMAGE_MAX_PX ?>" data-post-max-mb="<?= $postMax ?>">
+                    <input type="hidden" name="image_order" value="" data-pg-order>
+                    <div class="pg-grid" data-pg-grid>
+                        <?php foreach ($images as $img):
+                            $iid = (int) $img['id'];
+                            $st = $input['_images'][$iid] ?? null;
+                            $isPrimary = $selectedPrimary !== '' ? $selectedPrimary === 'e' . $iid : (int) $img['is_primary'] === 1;
+                            $del = (bool) ($st['delete'] ?? false); ?>
+                            <div class="pg-item<?= $isPrimary ? ' is-main' : '' ?><?= $del ? ' is-del' : '' ?>" draggable="true" data-pg-item data-key="e<?= $iid ?>">
+                                <input class="visually-hidden" type="radio" name="primary_image" value="e<?= $iid ?>" <?= $isPrimary ? 'checked' : '' ?> tabindex="-1" aria-hidden="true">
+                                <input type="hidden" name="images[<?= $iid ?>][delete]" value="<?= $del ? '1' : '0' ?>" data-pg-del>
+                                <input type="hidden" name="images[<?= $iid ?>][sort]" value="<?= e($st['sort'] ?? $img['sort_order']) ?>">
+                                <div class="pg-thumb">
+                                    <img src="<?= e(url($img['path'])) ?>" alt="<?= e($img['alt']) ?>" loading="lazy" data-path="<?= e($img['path']) ?>">
+                                    <span class="pg-main-badge"><i class="bi bi-star-fill"></i> <?= e(__('pg_main')) ?></span>
+                                    <span class="pg-del-note"><?= e(__('pg_will_delete')) ?></span>
+                                    <span class="pg-grip" aria-hidden="true"><i class="bi bi-grip-vertical"></i></span>
                                 </div>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-
-                    <label class="form-label" for="new_images"><?= e(__('upload_images')) ?></label>
-                    <input class="<?= $cls('new_images') ?>" type="file" id="new_images" name="new_images[]" multiple
-                           accept="image/jpeg,image/png,image/webp,image/gif"
-                           data-image-input data-max-mb="<?= $maxMb ?>" data-max-count="<?= max(0, $remainingSlots) ?>" data-post-max-mb="<?= $postMax ?>" data-primary-radio="primary_image"
-                           <?= $remainingSlots <= 0 ? 'disabled' : '' ?>>
+                                <div class="pg-tools">
+                                    <button type="button" data-pg-main title="<?= e(__('pg_set_main')) ?>" aria-label="<?= e(__('pg_set_main')) ?>"><i class="bi bi-star"></i></button>
+                                    <button type="button" data-pg-view title="<?= e(__('pg_preview')) ?>" aria-label="<?= e(__('pg_preview')) ?>"><i class="bi bi-eye"></i></button>
+                                    <button type="button" data-pg-move="-1" title="<?= e(__('pg_move_left')) ?>" aria-label="<?= e(__('pg_move_left')) ?>"><i class="bi bi-arrow-left"></i></button>
+                                    <button type="button" data-pg-move="1" title="<?= e(__('pg_move_right')) ?>" aria-label="<?= e(__('pg_move_right')) ?>"><i class="bi bi-arrow-right"></i></button>
+                                    <button type="button" class="pg-danger" data-pg-remove title="<?= e(__('delete')) ?>" aria-label="<?= e(__('delete')) ?>"><i class="bi <?= $del ? 'bi-arrow-counterclockwise' : 'bi-trash' ?>"></i></button>
+                                </div>
+                                <input class="form-control form-control-sm mt-1" name="images[<?= $iid ?>][alt]" maxlength="255" value="<?= e($st['alt'] ?? $img['alt']) ?>" placeholder="<?= e(__('alt_text')) ?>" aria-label="<?= e(__('alt_text')) ?>">
+                            </div>
+                        <?php endforeach; ?>
+                        <label class="pg-drop" data-pg-drop for="new_images">
+                            <i class="bi bi-cloud-arrow-up"></i>
+                            <b><?= e(__('pg_add')) ?></b>
+                            <small><?= e(__('pg_drop_hint')) ?></small>
+                        </label>
+                    </div>
+                    <input class="<?= $cls('new_images') ?> pg-file" type="file" id="new_images" name="new_images[]" multiple
+                           accept="image/jpeg,image/png,image/webp" data-pg-input>
                     <?= $err('new_images') ?>
-                    <div class="form-text"><?= e(__('images_rules', ['mb' => $maxMb, 'n' => Product::MAX_IMAGES, 'px' => num(Upload::MAX_DIMENSION)])) ?></div>
-                    <div class="image-preview d-flex flex-wrap gap-2 mt-2"></div>
+                    <div class="invalid-feedback d-block" data-pg-error></div>
+                    <div class="form-text"><?= e(__('product_images_rules', ['mb' => $maxMb, 'n' => Product::MAX_IMAGES, 'px' => num(Product::IMAGE_MAX_PX)])) ?></div>
+                    <?php if (!$hasPrimary && !$images): ?><input class="visually-hidden" type="radio" name="primary_image" value="" tabindex="-1" aria-hidden="true"><?php endif; ?>
                 </div>
             </div>
+            <dialog class="pg-dialog" data-pg-dialog>
+                <img src="" alt="">
+                <button type="button" class="btn btn-light btn-sm" data-pg-close><i class="bi bi-x-lg"></i> <?= e(__('close')) ?></button>
+            </dialog>
 
             <!-- SEO -->
             <div class="card border-0 shadow-sm mb-3">
@@ -324,14 +363,25 @@ $variantRow = static function ($i, array $r) use ($vcls, $verr): string {
                     </div>
                     <div class="col-12">
                         <label class="form-label" for="meta_title"><?= e(__('meta_title')) ?></label>
-                        <input class="<?= $cls('meta_title') ?>" id="meta_title" name="meta_title" maxlength="255" value="<?= e($v('meta_title')) ?>" data-counter="70">
+                        <input class="<?= $cls('meta_title') ?>" id="meta_title" name="meta_title" maxlength="255" value="<?= e($v('meta_title')) ?>" data-counter="70" placeholder="<?= e(__('seo_auto_placeholder')) ?>">
                         <?= $err('meta_title') ?>
                     </div>
                     <div class="col-12">
                         <label class="form-label" for="meta_description"><?= e(__('meta_description')) ?></label>
-                        <textarea class="<?= $cls('meta_description') ?>" id="meta_description" name="meta_description" rows="2" maxlength="500" data-counter="160"><?= e($v('meta_description')) ?></textarea>
+                        <textarea class="<?= $cls('meta_description') ?>" id="meta_description" name="meta_description" rows="2" maxlength="500" data-counter="160" placeholder="<?= e(__('seo_auto_placeholder')) ?>"><?= e($v('meta_description')) ?></textarea>
                         <?= $err('meta_description') ?>
                     </div>
+                    <div class="col-12">
+                        <label class="form-label" for="meta_title_bn"><?= e(__('meta_title_bn')) ?></label>
+                        <input class="<?= $cls('meta_title_bn') ?>" id="meta_title_bn" name="meta_title_bn" maxlength="255" value="<?= e($v('meta_title_bn')) ?>" data-counter="70" lang="bn" placeholder="<?= e(__('seo_auto_placeholder')) ?>">
+                        <?= $err('meta_title_bn') ?>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="meta_description_bn"><?= e(__('meta_description_bn')) ?></label>
+                        <textarea class="<?= $cls('meta_description_bn') ?>" id="meta_description_bn" name="meta_description_bn" rows="2" maxlength="500" data-counter="160" lang="bn" placeholder="<?= e(__('seo_auto_placeholder')) ?>"><?= e($v('meta_description_bn')) ?></textarea>
+                        <?= $err('meta_description_bn') ?>
+                    </div>
+                    <div class="col-12 small text-muted"><i class="bi bi-magic"></i> <?= e(__('seo_auto_help')) ?></div>
                     <div class="col-12">
                         <label class="form-label" for="meta_keywords"><?= e(__('meta_keywords')) ?></label>
                         <input class="<?= $cls('meta_keywords') ?>" id="meta_keywords" name="meta_keywords" maxlength="255" value="<?= e($v('meta_keywords')) ?>" placeholder="paracetamol, fever, napa">
@@ -380,15 +430,6 @@ $variantRow = static function ($i, array $r) use ($vcls, $verr): string {
                     <div class="card-header bg-white fw-semibold"><i class="bi bi-diagram-3"></i> <?= e(__('organization')) ?></div>
                     <div class="card-body">
                         <div class="mb-3">
-                            <label class="form-label" for="product_type"><?= e(__('product_type')) ?> *</label>
-                            <select class="<?= $cls('product_type', 'form-select') ?>" id="product_type" name="product_type" data-product-type>
-                                <?php foreach (Product::TYPES as $t): ?>
-                                    <option value="<?= e($t) ?>" <?= $v('product_type') === $t ? 'selected' : '' ?>><?= e(__('type_' . $t)) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                            <?= $err('product_type') ?>
-                        </div>
-                        <div class="mb-3">
                             <label class="form-label" for="category_id"><?= e(__('category')) ?> *</label>
                             <select class="<?= $cls('category_id', 'form-select') ?>" id="category_id" name="category_id" required data-rx-source="#requires_prescription">
                                 <option value=""><?= e(__('select')) ?></option>
@@ -426,15 +467,44 @@ $variantRow = static function ($i, array $r) use ($vcls, $verr): string {
                     </div>
                 </div>
 
+                <!-- Product source (internal) -->
+                <div class="card border-0 shadow-sm mb-3">
+                    <div class="card-header bg-white fw-semibold"><i class="bi bi-box-arrow-in-down"></i> <?= e(__('src_title')) ?> <span class="badge text-bg-light border fw-normal"><?= e(__('src_internal')) ?></span></div>
+                    <div class="card-body" data-source-box>
+                        <div class="d-flex flex-wrap gap-3 mb-2">
+                            <?php foreach (Product::SOURCE_TYPES as $st): ?>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="source_type" id="source_<?= e($st) ?>" value="<?= e($st) ?>" <?= $v('source_type', 'own') === $st ? 'checked' : '' ?>>
+                                    <label class="form-check-label" for="source_<?= e($st) ?>"><?= e(__('src_' . $st)) ?></label>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                        <?= $err('source_type') ?>
+                        <div data-source-external class="<?= $v('source_type', 'own') === 'external' ? '' : 'd-none' ?>">
+                            <label class="form-label small" for="source_name"><?= e(__('src_name')) ?> *</label>
+                            <input class="<?= $cls('source_name') ?> form-control-sm mb-2" id="source_name" name="source_name" maxlength="150" value="<?= e($v('source_name')) ?>" list="supplierList">
+                            <datalist id="supplierList"><?php foreach (Supplier::names() as $sn): ?><option value="<?= e($sn) ?>"><?php endforeach; ?></datalist>
+                            <?= $err('source_name') ?>
+                            <label class="form-label small" for="source_ref"><?= e(__('src_ref')) ?></label>
+                            <input class="<?= $cls('source_ref') ?> form-control-sm mb-2" id="source_ref" name="source_ref" maxlength="100" value="<?= e($v('source_ref')) ?>">
+                            <?= $err('source_ref') ?>
+                            <label class="form-label small" for="source_notes"><?= e(__('src_notes')) ?></label>
+                            <textarea class="<?= $cls('source_notes') ?> form-control-sm" id="source_notes" name="source_notes" rows="2" maxlength="500"><?= e($v('source_notes')) ?></textarea>
+                            <?= $err('source_notes') ?>
+                        </div>
+                        <div class="form-text"><?= e(__('src_help')) ?></div>
+                    </div>
+                </div>
+
                 <!-- Rx & inventory rules -->
                 <div class="card border-0 shadow-sm mb-3">
                     <div class="card-header bg-white fw-semibold"><i class="bi bi-sliders"></i> <?= e(__('rules')) ?></div>
                     <div class="card-body">
-                        <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" role="switch" id="requires_prescription" name="requires_prescription" value="1" <?= $chk('requires_prescription') ?>>
-                            <label class="form-check-label fw-semibold" for="requires_prescription"><?= e(__('rx_required')) ?></label>
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" role="switch" id="cod_available" name="cod_available" value="1" <?= $chk('cod_available') ?>>
+                            <label class="form-check-label fw-semibold" for="cod_available"><i class="bi bi-cash-coin"></i> <?= e(__('cod_available')) ?></label>
+                            <div class="form-text"><?= e(__('cod_available_help')) ?></div>
                         </div>
-                        <div class="form-text mb-3 d-none text-warning-emphasis" data-rx-hint><i class="bi bi-exclamation-triangle"></i> <?= e(__('rx_category_hint')) ?></div>
                         <div class="form-check form-switch mb-3">
                             <input class="form-check-input" type="checkbox" role="switch" id="track_stock" name="track_stock" value="1" <?= $chk('track_stock') ?>>
                             <label class="form-check-label" for="track_stock"><?= e(__('track_stock')) ?></label>
@@ -483,3 +553,11 @@ $variantRow = static function ($i, array $r) use ($vcls, $verr): string {
         <?= csrf_field() ?>
     </form>
 <?php endif; ?>
+
+<?= View::partial('admin/partials/live_preview', [
+    'form'     => '#productForm',
+    'endpoint' => url('admin/products/preview'),
+    'modes'    => ['page' => __('lp_mode_product_page'), 'card' => __('lp_mode_card')],
+    'extra'    => ['_pv_id' => (int) ($product['id'] ?? 0)],
+    'kind'     => 'product',
+]) ?>

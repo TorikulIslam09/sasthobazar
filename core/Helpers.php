@@ -131,6 +131,9 @@ final class Helpers
 
     public static function url(string $path = ''): string
     {
+        if (str_starts_with($path, 'data:image/') || preg_match('#^https?://#i', $path)) {
+            return $path; // live preview pictures / external images stay as they are
+        }
         return BASE_PATH . '/' . ltrim($path, '/');
     }
 
@@ -173,11 +176,6 @@ final class Helpers
             || str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
     }
 
-    public static function isPost(): bool
-    {
-        return ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
-    }
-
     public static function input(string $key, mixed $default = null): mixed
     {
         $v = $_POST[$key] ?? $_GET[$key] ?? $default;
@@ -217,6 +215,23 @@ final class Helpers
         return $_SESSION['lang'] ?? config('app.locale', 'bn');
     }
 
+    /** Run $fn with the UI language switched to $lang (emails in the recipient's language), then switch back. */
+    public static function withLang(string $lang, callable $fn): mixed
+    {
+        $had = array_key_exists('lang', $_SESSION ?? []);
+        $before = $_SESSION['lang'] ?? null;
+        $_SESSION['lang'] = $lang === 'en' ? 'en' : 'bn';
+        try {
+            return $fn();
+        } finally {
+            if ($had) {
+                $_SESSION['lang'] = $before;
+            } else {
+                unset($_SESSION['lang']);
+            }
+        }
+    }
+
     public static function trans(string $key, array $replace = []): string
     {
         $lang = self::lang();
@@ -229,10 +244,12 @@ final class Helpers
             $site = trim((string) self::setting($lang === 'bn' ? 'site_name_bn' : 'site_name', ''));
             $text = $site !== '' ? $site : $text;
         }
+        // one pass, longest placeholder first: ":total" is not touched by ":to", and values are never re-replaced
+        $map = [];
         foreach ($replace as $k => $v) {
-            $text = str_replace(':' . $k, (string) $v, $text);
+            $map[':' . $k] = (string) $v;
         }
-        return $text;
+        return $map ? strtr($text, $map) : $text;
     }
 
     /** "just now", "5 minutes ago", "3 days ago" ... (older than ~11 months: the date). */
@@ -285,7 +302,11 @@ final class Helpers
                 // DB not ready (e.g. during install) - fall back to defaults
             }
         }
-        return self::$settings[$key] ?? $default;
+        if (array_key_exists($key, self::$settings) && self::$settings[$key] !== null) {
+            return self::$settings[$key];
+        }
+        // email / courier setup missing from the database (re-import, old backup): the saved permanent default
+        return (class_exists('Integrations') ? Integrations::setting($key) : null) ?? $default;
     }
 
     public static function clearSettingsCache(): void

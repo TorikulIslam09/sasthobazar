@@ -142,6 +142,58 @@ final class Auth
         self::$loaded = true;
     }
 
+    /* ---------- "View as": the super admin opens another account's panel without its password ---------- */
+
+    private const VIEW_AS_MAX = 7200; // a view-as session ends by itself after 2 hours
+
+    /** The super admin behind the current "view as" session: [id, name, back, at], or null. */
+    public static function viewingAs(): ?array
+    {
+        return isset($_SESSION['view_as']['id']) ? $_SESSION['view_as'] : null;
+    }
+
+    /** Switch this browser session to $target, remembering the super admin so they can come back. */
+    public static function startViewAs(array $target, string $back): void
+    {
+        $me = self::user();
+        if (!$me || $me['user_type'] !== 'super_admin' || self::viewingAs()) {
+            return;
+        }
+        $admin = ['id' => (int) $me['id'], 'pw' => (string) $_SESSION['auth_pw'], 'name' => (string) $me['name'], 'back' => $back, 'at' => time()];
+        Audit::log('view_as.start', 'users', (int) $target['id'], null, ['name' => $target['name'], 'type' => $target['user_type']]);
+        $lang = $_SESSION['lang'] ?? null;
+        session_regenerate_id(true);
+        $_SESSION = $lang ? ['lang' => $lang] : []; // a clean session: nothing of the admin's (or cart) leaks across
+        CSRF::regenerate();
+        $_SESSION['auth_id'] = (int) $target['id'];
+        $_SESSION['auth_type'] = $target['user_type'];
+        $_SESSION['auth_pw'] = self::passwordFingerprint((string) $target['password_hash']);
+        $_SESSION['auth_at'] = time();
+        $_SESSION['view_as'] = $admin;
+        self::reset(); // note: the target's last_login is not touched
+    }
+
+    /** Back to the super admin's own session. @return string|null where to go (null = was not viewing as anyone) */
+    public static function stopViewAs(): ?string
+    {
+        $va = self::viewingAs();
+        if (!$va) {
+            return null;
+        }
+        $target = (int) ($_SESSION['auth_id'] ?? 0);
+        $lang = $_SESSION['lang'] ?? null;
+        session_regenerate_id(true);
+        $_SESSION = $lang ? ['lang' => $lang] : [];
+        CSRF::regenerate();
+        $_SESSION['auth_id'] = $va['id'];
+        $_SESSION['auth_type'] = 'super_admin';
+        $_SESSION['auth_pw'] = $va['pw']; // still checked against the database: a changed admin password ends it
+        $_SESSION['auth_at'] = time();
+        self::reset();
+        Audit::log('view_as.stop', 'users', $target, null, null, $va['id']);
+        return $va['back'];
+    }
+
     /** Call after the current user's password changes so this session stays valid. */
     public static function refreshPasswordFingerprint(string $newHash): void
     {
@@ -167,6 +219,9 @@ final class Auth
     {
         if (self::$loaded) {
             return self::$user;
+        }
+        if (($va = self::viewingAs()) && time() - (int) $va['at'] > self::VIEW_AS_MAX) {
+            self::stopViewAs(); // too long: back to the admin's own account
         }
         self::$loaded = true;
         if (empty($_SESSION['auth_id'])) {
@@ -260,20 +315,6 @@ final class Auth
         $mine = self::permissions();
         foreach (explode('|', $permission) as $p) {
             if (in_array(trim($p), $mine, true)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** True if the user has any permission in the given module (e.g. 'products'). */
-    public static function canModule(string $module): bool
-    {
-        if (self::isSuperAdmin()) {
-            return true;
-        }
-        foreach (self::permissions() as $p) {
-            if (str_starts_with($p, $module . '.')) {
                 return true;
             }
         }

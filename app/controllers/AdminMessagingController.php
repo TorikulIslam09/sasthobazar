@@ -92,6 +92,22 @@ class AdminMessagingController extends Controller
         redirect('admin/settings/sms');
     }
 
+    /** Copy the working email + courier setup into config/integrations.php so it is never lost (super admin only). */
+    public function saveDefaults(): void
+    {
+        if (Auth::type() !== 'super_admin') {
+            flash('error', __('integ_super_only'));
+            back();
+        }
+        try {
+            $r = Integrations::save();
+            flash('success', __('integ_saved', ['what' => implode(', ', array_merge($r['mail'] ? [__('email')] : [], array_map('ucfirst', $r['couriers']))) ?: '—']));
+        } catch (RuntimeException $e) {
+            flash('error', $e->getMessage());
+        }
+        back();
+    }
+
     public function saveEmail(): void
     {
         $in = $this->postData();
@@ -155,6 +171,7 @@ class AdminMessagingController extends Controller
         $this->view('admin/settings/notifications', [
             'title'  => __('settings'),
             'matrix' => Notifier::matrix(),
+            'adminEmails' => (string) setting('admin_notify_emails', ''),
             'smsOn'  => Messenger::smsDriver() !== 'log',
             'mailOn' => Messenger::mailDriver() !== 'log',
         ], 'admin');
@@ -166,7 +183,17 @@ class AdminMessagingController extends Controller
         foreach (Notifier::EVENTS as $e) {
             $set[$e] = ['sms' => !empty($_POST['ev'][$e]['sms']) ? 1 : 0, 'email' => !empty($_POST['ev'][$e]['email']) ? 1 : 0];
         }
-        Setting::saveMany(['notify_events' => [json_encode($set), 'notify', 'json']]);
+        // up to 5 addresses (comma / space / new line separated) for the admin's new-order emails
+        $raw = preg_split('/[\s,;]+/', strtolower(trim(Helpers::str('admin_notify_emails'))), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $bad = array_values(array_filter($raw, static fn($e) => !filter_var($e, FILTER_VALIDATE_EMAIL)));
+        if ($bad || count($raw) > 5) {
+            flash('error', __('admin_notify_bad', ['list' => implode(', ', array_slice($bad, 0, 3)) ?: '> 5']));
+            redirect('admin/settings/notifications');
+        }
+        Setting::saveMany([
+            'notify_events'       => [json_encode($set), 'notify', 'json'],
+            'admin_notify_emails' => [implode(', ', array_unique($raw)), 'notify', 'string'],
+        ]);
         flash('success', __('settings_saved'));
         redirect('admin/settings/notifications');
     }
@@ -187,6 +214,11 @@ class AdminMessagingController extends Controller
         if ($status !== '') {
             $where[] = 'status = :s';
             $p['s'] = $status;
+        }
+        $event = preg_match('/^[a-z_]{1,40}$/', Helpers::str('event')) ? Helpers::str('event') : '';
+        if ($event !== '') { // e.g. admin_message = the messages staff wrote to customers
+            $where[] = 'event = :ev';
+            $p['ev'] = $event;
         }
         if ($q !== '') {
             $where[] = '(recipient LIKE :q1 OR subject LIKE :q2 OR body LIKE :q3)';

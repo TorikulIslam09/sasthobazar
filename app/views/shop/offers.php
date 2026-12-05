@@ -73,9 +73,10 @@ $cd = static fn(string $at, string $label) => '<span class="sb-countdown" data-c
     <section class="sb-block">
         <div class="sb-sec-head">
             <h2><?= e(__('best_offers')) ?></h2>
-            <a href="<?= e(url('products?sort=discount')) ?>"><?= e(__('view_all')) ?> <i class="bi bi-arrow-right"></i></a>
+            <a href="<?= e(url('products?deal=1&sort=discount')) ?>" class="ms-auto sb-see-all"><i class="bi bi-funnel"></i> <?= e(__('see_all_filter')) ?> <i class="bi bi-arrow-right"></i></a>
         </div>
         <div class="sb-grid"><?= $row($discounted) ?></div>
+        <div class="text-center mt-3"><a href="<?= e(url('products?deal=1&sort=discount')) ?>" class="btn btn-outline-primary btn-sm rounded-pill px-4"><i class="bi bi-funnel"></i> <?= e(__('see_all_filter')) ?></a></div>
     </section>
 <?php endif; ?>
 

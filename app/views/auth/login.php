@@ -19,6 +19,9 @@
         <?php endif; ?>
         <?php if ($panel === 'customer'): ?>
             <p class="text-center small mt-3 mb-0"><?= e(__('no_account')) ?> <a href="<?= e(url('register')) ?>"><?= e(__('register')) ?></a></p>
+            <?php if (setting('vendor_registration_enabled', true)): ?>
+            <p class="text-center small mt-2 mb-0 text-muted"><i class="bi bi-shop"></i> <?= e(__('want_to_sell')) ?> <a href="<?= e(url('vendor-panel/register')) ?>"><?= e(__('vendor_register')) ?></a></p>
+        <?php endif; ?>
         <?php endif; ?>
     </div>
 </div>

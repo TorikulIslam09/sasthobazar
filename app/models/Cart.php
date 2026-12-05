@@ -177,6 +177,22 @@ class Cart
         return (int) self::db()->fetchColumn("SELECT COALESCE(SUM(quantity), 0) FROM carts WHERE {$where}", $params);
     }
 
+    private static ?array $qtyCache = null;
+
+    /** product_id => quantity in this browser's cart (all variants together). One query per page. */
+    public static function qtyByProduct(bool $fresh = false): array
+    {
+        if (self::$qtyCache !== null && !$fresh) {
+            return self::$qtyCache;
+        }
+        if (Auth::type() !== 'customer' && empty($_SESSION['cart_token'])) {
+            return self::$qtyCache = [];
+        }
+        [$where, $params] = self::ownerWhere();
+        $rows = self::db()->fetchAll("SELECT product_id, SUM(quantity) AS q FROM carts WHERE {$where} GROUP BY product_id", $params);
+        return self::$qtyCache = array_map('intval', array_column($rows, 'q', 'product_id'));
+    }
+
     /** Most a customer may hold of this product / variant. */
     private static function maxQty(array $p, ?array $variant): int
     {
@@ -197,7 +213,7 @@ class Cart
     /**
      * Cart lines with live prices and problems + totals.
      * $userId given => that customer's cart (used by Order::place inside its transaction).
-     * @return array{lines: array, subtotal: float, mrp_total: float, items: int, has_rx: bool, has_problems: bool, weight: int}
+     * @return array{lines: array, subtotal: float, mrp_total: float, items: int, has_rx: bool, no_cod: list<string>, has_problems: bool, weight: int}
      */
     public static function summary(?int $userId = null, bool $fresh = false): array
     {
@@ -212,14 +228,14 @@ class Cart
             $params = ['own' => $userId];
         } else {
             if (Auth::type() !== 'customer' && empty($_SESSION['cart_token'])) {
-                return self::$summaryCache = ['lines' => [], 'subtotal' => 0.0, 'mrp_total' => 0.0, 'bogo_total' => 0.0, 'items' => 0, 'has_rx' => false, 'has_problems' => false, 'weight' => 0];
+                return self::$summaryCache = ['lines' => [], 'subtotal' => 0.0, 'mrp_total' => 0.0, 'bogo_total' => 0.0, 'items' => 0, 'has_rx' => false, 'no_cod' => [], 'has_problems' => false, 'weight' => 0];
             }
             [$where, $params] = self::ownerWhere('c');
         }
         $rows = self::db()->fetchAll(
             "SELECT c.id, c.product_id, c.variant_id, c.quantity,
                     p.slug, p.name_en, p.name_bn, p.sku, p.unit, p.pack_size, p.generic_name, p.strength, p.mrp, p.price, p.cost_price,
-                    p.stock_qty, p.track_stock, p.requires_prescription, p.min_order_qty, p.max_order_qty, p.status, p.deleted_at,
+                    p.stock_qty, p.track_stock, p.requires_prescription, p.cod_available, p.min_order_qty, p.max_order_qty, p.status, p.deleted_at,
                     p.has_variants, p.category_id, p.brand_id, p.vendor_id, p.weight_grams, p.commission_rate, p.vat_percent,
                     v.name_en AS v_en, v.name_bn AS v_bn, v.sku AS v_sku, v.price AS v_price, v.mrp AS v_mrp, v.stock_qty AS v_stock,
                     v.is_active AS v_active, v.weight_grams AS v_weight,
@@ -240,6 +256,7 @@ class Cart
         $subtotal = $mrpTotal = $promoTotal = 0.0;
         $items = $weight = 0;
         $hasRx = $problems = false;
+        $noCod = []; // names of products that may not be paid cash on delivery
         $flashCache = [];
         foreach ($rows as $r) {
             $pid = (int) $r['product_id'];
@@ -281,6 +298,9 @@ class Cart
                 $items += $qty;
                 $weight += $line['line_weight'];
                 $hasRx = $hasRx || (int) $r['requires_prescription'] === 1;
+                if (!(int) $r['cod_available']) {
+                    $noCod[$pid] = $line['name'];
+                }
             } else {
                 $problems = true;
             }
@@ -292,6 +312,7 @@ class Cart
             'bogo_total'   => round($promoTotal, 2),
             'items'        => $items,
             'has_rx'       => $hasRx,
+            'no_cod'       => array_values($noCod),
             'has_problems' => $problems,
             'weight'       => $weight,
         ];

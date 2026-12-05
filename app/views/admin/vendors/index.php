@@ -2,6 +2,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h1 class="h4 mb-0"><i class="bi bi-shop"></i> <?= e(__('vendors_label')) ?></h1>
     <div class="d-flex flex-wrap gap-2">
+        <?php if (can('vendors.create')): ?><a class="btn btn-brand btn-sm" href="<?= e(url('admin/vendors/create')) ?>"><i class="bi bi-plus-lg"></i> <?= e(__('vendor_add')) ?></a><?php endif; ?>
         <?php if (can('vendor_types.view')): ?><a class="btn btn-outline-secondary btn-sm" href="<?= e(url('admin/vendor-types')) ?>"><i class="bi bi-tags"></i> <?= e(__('vendor_types')) ?></a><?php endif; ?>
         <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('vendor-panel/register')) ?>" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> <?= e(__('vendor_register')) ?></a>
     </div>

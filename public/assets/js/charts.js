@@ -54,7 +54,7 @@
                     tooltip: {
                         callbacks: {
                             label: function (ctx) {
-                                var money = cfg.money && (doughnut ? false : ctx.dataset.yAxisID === 'y');
+                                var money = cfg.money && (doughnut ? !!cfg.moneyDoughnut : ctx.dataset.yAxisID === 'y');
                                 var v = doughnut ? ctx.parsed : ctx.parsed.y;
                                 return ' ' + ctx.dataset.label + ': ' + fmt(v, money);
                             }

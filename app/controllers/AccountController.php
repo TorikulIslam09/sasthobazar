@@ -4,7 +4,7 @@ declare(strict_types=1);
 /** Customer account: profile (name, email, gender, birthday, photo, language) and password. */
 class AccountController extends Controller
 {
-    public const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+    public const AVATAR_MAX_BYTES = Upload::AVATAR_MAX_BYTES;
 
     public function index(): void
     {
@@ -65,7 +65,7 @@ class AccountController extends Controller
             'lang'          => $in['lang'],
         ];
         if ($avatar) {
-            $data['avatar'] = Upload::storeImage($avatar, 'avatars');
+            $data['avatar'] = Upload::storeAvatar($avatar);
         } elseif (!empty($in['remove_avatar'])) {
             $data['avatar'] = null;
         }
@@ -80,6 +80,10 @@ class AccountController extends Controller
 
     public function password(): void
     {
+        if (Auth::viewingAs()) { // "view as": the admin may look, not change the password
+            flash('error', __('va_no_password'));
+            back();
+        }
         $user = User::find((int) Auth::id());
         $in = $this->postData();
         $errors = $this->validate($in, ['current_password' => 'required', 'password' => 'required|min:8|max:72|confirmed']);

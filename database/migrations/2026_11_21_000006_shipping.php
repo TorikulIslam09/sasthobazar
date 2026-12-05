@@ -132,7 +132,7 @@ return function (PDO $pdo): void {
         ('shipping','warehouse_district_id','147','int','District of our own warehouse (in-house stock ships from here)',0),
         ('shipping','store_pickup_enabled','1','bool','Customers may collect in-house orders from the store',1),
         ('shipping','store_pickup_address','','string','Store pickup address shown at checkout',1),
-        ('shipping','courier_mock_mode','1','bool','Use mock courier responses (no real API calls)',0)");
+        ('shipping','courier_mock_mode','0','bool','Use mock courier responses (no real API calls)',0)");
 
     Permission::sync($pdo, false);
     $pdo->exec("INSERT IGNORE INTO role_permissions (role_id, permission_id)

@@ -103,6 +103,7 @@ $ro = !can('settings.edit');
                     <div class="col-6 col-md-3 d-flex flex-column justify-content-center gap-1">
                         <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" name="vendor_registration_enabled" value="1" id="vre" <?= $val('vendor_registration_enabled') ? 'checked' : '' ?>><label class="form-check-label small" for="vre"><?= e(__('vendor_registration_enabled')) ?></label></div>
                         <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" name="vendor_auto_approve" value="1" id="vaa" <?= $val('vendor_auto_approve') ? 'checked' : '' ?>><label class="form-check-label small" for="vaa"><?= e(__('vendor_auto_approve')) ?></label></div>
+                        <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" name="vendor_can_add_products" value="1" id="vcap" <?= $val('vendor_can_add_products') ? 'checked' : '' ?>><label class="form-check-label small" for="vcap"><?= e(__('vendor_can_add_products')) ?></label></div>
                     </div>
                 </div>
             </div>

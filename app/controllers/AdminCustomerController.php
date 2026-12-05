@@ -49,6 +49,35 @@ class AdminCustomerController extends Controller
         );
     }
 
+    /** Customers → "Export for live site": accounts + saved addresses + password hashes (they keep their password there). */
+    public function exportPackage(): void
+    {
+        $rows = CustomerTransfer::exportRows();
+        Audit::log('customers.export_package', 'users', null, null, ['rows' => count($rows)]);
+        Helpers::csvDownload('customers-for-live-' . date('Ymd-His') . '.csv', CustomerTransfer::COLUMNS, $rows);
+    }
+
+    public function importForm(): void
+    {
+        $this->view('admin/customers/import', ['title' => __('xfer_cust_import'), 'result' => null], 'admin');
+    }
+
+    public function import(): void
+    {
+        @set_time_limit(600);
+        $file = Upload::files('file')[0] ?? null;
+        $dry = Helpers::str('dry_run') === '1';
+        if ($error = CustomerTransfer::validateUpload($file)) {
+            $result = ['fatal' => $error, 'dry_run' => $dry];
+        } else {
+            $result = CustomerTransfer::import((string) $file['tmp_name'], $dry);
+            if (!$result['fatal'] && !$result['errors_total'] && !$dry) {
+                Audit::log('customers.import', 'users', null, null, ['created' => $result['created'], 'skipped' => $result['skipped']]);
+            }
+        }
+        $this->view('admin/customers/import', ['title' => __('xfer_cust_import'), 'result' => $result], 'admin');
+    }
+
     public function show(string $id): void
     {
         $u = Customer::find((int) $id);
@@ -107,6 +136,53 @@ class AdminCustomerController extends Controller
     }
 
     /** Block / unblock: active | inactive | banned (+ reason). A blocked customer is logged out on the next click. */
+    /** Correct a customer's name, mobile, email, gender, language. */
+    public function update(string $id): void
+    {
+        $u = Customer::find((int) $id);
+        if (!$u) {
+            $this->notFound();
+        }
+        $in = $this->postData();
+        $in['email'] = strtolower(trim((string) ($in['email'] ?? '')));
+        $errors = $this->validate($in, ['name' => 'required|max:150', 'email' => 'email|max:191', 'gender' => 'in:male,female,other', 'lang' => 'required|in:bn,en']);
+        $phone = trim((string) ($in['phone'] ?? ''));
+        if (!Auth::isValidBdPhone($phone)) {
+            $errors['phone'] = __('v_phone');
+        } elseif (User::phoneExists(Auth::normalizePhone($phone), (int) $u['id'])) {
+            $errors['phone'] = __('phone_taken');
+        }
+        if (!isset($errors['email']) && $in['email'] !== '' && User::emailExists($in['email'], (int) $u['id'])) {
+            $errors['email'] = __('email_taken');
+        }
+        if ($errors) {
+            $_SESSION['_errors'] = $errors;
+            $_SESSION['_old'] = $in;
+            flash('error', __('form_has_errors'));
+            redirect('admin/customers/' . (int) $u['id'] . '#edit');
+        }
+        $set = [
+            'name'   => trim((string) $in['name']),
+            'phone'  => Auth::normalizePhone($phone),
+            'email'  => $in['email'] !== '' ? $in['email'] : null,
+            'gender' => ($in['gender'] ?? '') !== '' ? $in['gender'] : null,
+            'lang'   => $in['lang'],
+        ];
+        $changed = array_keys(array_filter($set, static fn($v, $k) => (string) $v !== (string) ($u[$k] ?? ''), ARRAY_FILTER_USE_BOTH));
+        if ($changed) {
+            if (in_array('phone', $changed, true)) {
+                $set['phone_verified_at'] = null; // a new number is not verified yet
+            }
+            if (in_array('email', $changed, true)) {
+                $set['email_verified_at'] = null;
+            }
+            User::updateById((int) $u['id'], $set);
+            Audit::log('customers.update', 'users', (int) $u['id'], array_intersect_key($u, array_flip($changed)), array_intersect_key($set, array_flip($changed)));
+        }
+        flash('success', __($changed ? 'cust_saved' : 'oe_nothing'));
+        redirect('admin/customers/' . (int) $u['id']);
+    }
+
     public function status(string $id): void
     {
         $u = Customer::find((int) $id);

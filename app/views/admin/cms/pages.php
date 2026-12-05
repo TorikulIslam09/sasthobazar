@@ -19,6 +19,7 @@
                     <td><span class="badge text-bg-<?= (int) $p['is_active'] ? 'success' : 'secondary' ?>"><?= e(__((int) $p['is_active'] ? 'active' : 'inactive')) ?></span><?php if ((int) $p['len_en'] < 40): ?> <span class="badge text-bg-warning"><?= e(__('page_needs_content')) ?></span><?php endif; ?></td>
                     <td class="text-nowrap"><?= e(dt($p['updated_at'], 'd M Y')) ?></td>
                     <td class="text-end text-nowrap">
+                        <?php if (can('page_builder.edit')): ?><a class="btn btn-sm btn-outline-primary" href="<?= e(url('admin/builder/edit?page=' . rawurlencode('page:' . $p['slug']))) ?>" title="<?= e(__('pbe_edit_with_builder')) ?>" data-no-modal><i class="bi bi-grid-1x2"></i></a><?php endif; ?>
                         <?php if (can('pages.edit')): ?><a class="btn btn-sm btn-outline-secondary" href="<?= e(url('admin/pages/' . (int) $p['id'] . '/edit')) ?>" title="<?= e(__('edit')) ?>"><i class="bi bi-pencil"></i></a><?php endif; ?>
                         <?php if (can('pages.delete')): ?><?= View::partial('partials/delete_button', ['action' => url('admin/pages/' . (int) $p['id'] . '/delete'), 'message' => __('confirm_delete_named', ['name' => $p['title_en']])]) ?><?php endif; ?>
                     </td>

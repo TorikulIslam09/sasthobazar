@@ -99,6 +99,9 @@ $val = static fn(string $f) => (string) ($input[$f] ?? '');
                 <div class="card-body row g-2">
                     <div class="col-12"><label class="form-label small" for="mt"><?= e(__('meta_title')) ?></label><input class="form-control form-control-sm" id="mt" name="meta_title" value="<?= e($val('meta_title')) ?>" maxlength="255"></div>
                     <div class="col-12"><label class="form-label small" for="md"><?= e(__('meta_description')) ?></label><textarea class="form-control form-control-sm" id="md" name="meta_description" rows="2" maxlength="500"><?= e($val('meta_description')) ?></textarea></div>
+                    <div class="col-12"><label class="form-label small" for="mtbn"><?= e(__('meta_title_bn')) ?></label><input class="form-control form-control-sm" id="mtbn" name="meta_title_bn" value="<?= e($val('meta_title_bn')) ?>" maxlength="255" lang="bn"></div>
+                    <div class="col-12"><label class="form-label small" for="mdbn"><?= e(__('meta_description_bn')) ?></label><textarea class="form-control form-control-sm" id="mdbn" name="meta_description_bn" rows="2" maxlength="500" lang="bn"><?= e($val('meta_description_bn')) ?></textarea></div>
+                    <div class="col-12 small text-muted"><i class="bi bi-magic"></i> <?= e(__('seo_auto_help')) ?></div>
                 </div>
             </div>
             <button class="btn btn-brand w-100"><i class="bi bi-check2"></i> <?= e(__('save')) ?></button>

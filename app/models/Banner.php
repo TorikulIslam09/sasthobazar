@@ -11,7 +11,7 @@ class Banner extends Model
 {
     protected static string $table = 'banners';
 
-    public const POSITIONS = ['home_slider', 'home_middle', 'home_bottom', 'category_top', 'sidebar', 'popup'];
+    public const POSITIONS = ['home_slider', 'home_middle', 'home_bottom', 'category_top', 'sidebar', 'popup', 'store_slider', 'store_deals'];
     public const LANGS = ['all', 'en', 'bn'];
 
     /** Link for an href: full URLs and absolute paths as they are, "products?x=1" relative to the site. */

@@ -133,12 +133,14 @@ class VendorOrderController extends VendorBaseController
         $pager = new Paginator((int) $this->db->fetchColumn("SELECT COUNT(*) FROM products p WHERE {$w}", $p), 25);
         $rows = $this->db->fetchAll(
             "SELECT p.id, p.name_en, p.name_bn, p.slug, p.sku, p.generic_name, p.strength, p.mrp, p.price, p.stock_qty, p.low_stock_threshold,
-                    p.track_stock, p.status, p.sold_count, p.commission_rate, p.category_id, p.vendor_id, c.name_en AS cat_en, c.name_bn AS cat_bn,
-                    (SELECT pi.path FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order LIMIT 1) AS image
+                    p.track_stock, p.status, p.rejection_reason, p.sold_count, p.commission_rate, p.category_id, p.vendor_id, c.name_en AS cat_en, c.name_bn AS cat_bn,
+                    (SELECT pi.path FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order LIMIT 1) AS image,
+                    (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id = p.id) AS sizes
                FROM products p LEFT JOIN categories c ON c.id = p.category_id
               WHERE {$w} ORDER BY p.id DESC LIMIT {$pager->perPage} OFFSET {$pager->offset()}",
             $p
         );
-        $this->view('vendor/products', ['title' => __('my_products'), 'vendor' => $v, 'rows' => $rows, 'pager' => $pager, 'q' => $q, 'stock' => $stock], 'vendor');
+        $this->view('vendor/products', ['title' => __('my_products'), 'vendor' => $v, 'rows' => $rows, 'pager' => $pager, 'q' => $q, 'stock' => $stock,
+            'canAdd' => $v['status'] === 'approved' && setting('vendor_can_add_products', true)], 'vendor');
     }
 }

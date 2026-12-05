@@ -54,11 +54,11 @@ final class Order
         return Database::getInstance();
     }
 
-    /** Payment methods the shop currently accepts. */
-    public static function enabledMethods(): array
+    /** Payment methods the shop currently accepts (for this cart: no COD when it holds a product with COD switched off). */
+    public static function enabledMethods(?array $cart = null): array
     {
         $out = [];
-        if (setting('cod_enabled', true)) {
+        if (setting('cod_enabled', true) && empty($cart['no_cod'])) {
             $out[] = 'cod';
         }
         foreach (self::MANUAL_METHODS as $m) {
@@ -317,6 +317,9 @@ final class Order
             if ($cart['has_rx'] && !$prescriptionId) {
                 throw new OrderException(__('rx_upload_required'), 'prescription');
             }
+            if ($method === 'cod' && $cart['no_cod']) {
+                throw new OrderException(__('cod_not_for_items', ['items' => implode(', ', $cart['no_cod'])]), 'payment_method');
+            }
 
             foreach ($cart['lines'] as $sl) {
                 if ((int) $sl['track_stock']) {
@@ -565,6 +568,11 @@ final class Order
         $order = self::find($orderId);
         self::notifyCustomer($order, __('notif_order_placed', ['no' => $order['order_no']]), null, 'order_placed');
         self::notifyStaff($order);
+        try {
+            self::emailNewOrder($order); // each seller gets only its own items; the admin gets the whole order
+        } catch (Throwable $e) {
+            error_log('[new order email] ' . $e->getMessage()); // never break checkout
+        }
         self::lowStockAlerts($stockBefore);
         return $order;
     }
@@ -643,23 +651,27 @@ final class Order
             }
             $splits = $db->fetchAll('SELECT * FROM order_vendor_splits WHERE order_id = :o ORDER BY id FOR UPDATE', ['o' => $orderId]);
             $moved = 0;
+            $movedIds = [];
             foreach ($splits as $s) {
                 if ($s['status'] === $to || !($force || in_array($to, self::NEXT[$s['status']] ?? [], true))) {
                     continue;
                 }
                 self::applySplit($o, $s, $to, $note, $by, count($splits));
                 $moved++;
+                $movedIds[] = (int) $s['id'];
             }
             if ($moved === 0) {
                 throw new OrderException(__('status_not_allowed', ['from' => __('os_' . $from), 'to' => __('os_' . $to)]));
             }
             self::syncParent($o, $note, $notify, $by);
             Audit::log('orders.status', 'orders', $orderId, ['status' => $from], ['status' => $to]);
-            return self::find($orderId);
+            return [self::find($orderId), $movedIds];
         });
+        [$order, $movedIds] = $order;
         if ($notify) {
             self::notifyCustomer($order, __('notif_status', ['no' => $order['order_no'], 'status' => __('os_' . $order['status'])]), $note, Notifier::orderEvent($order['status']));
         }
+        self::notifySellers($order, $movedIds, $to, $note);
         return $order;
     }
 
@@ -706,7 +718,10 @@ final class Order
         });
         [$order, $subNo] = $result;
         if ($notify) {
-            self::notifyCustomer($order, __('notif_split_status', ['no' => $subNo, 'status' => __('os_' . $to)]), $note, Notifier::orderEvent($to));
+            self::notifyCustomer($order, __('notif_split_status', ['no' => $subNo, 'status' => __('os_' . $to)]), $note, Notifier::orderEvent($to), $splitId);
+        }
+        if ($vendorId === null) { // the seller's own change needs no email to the seller
+            self::notifySellers($order, [$splitId], $to, $note);
         }
         return $order;
     }
@@ -740,6 +755,14 @@ final class Order
             }
             Wallet::reverseReturn($s, $before, $qtys, $by);
             $db->query("UPDATE order_items SET status = 'returned', returned_qty = quantity WHERE split_id = :s AND status = 'active'", ['s' => $sid]);
+            // money already received for the goods that came back must go back (COD before delivery: nothing was paid)
+            $value = 0.0;
+            foreach ($before as $it) {
+                if ($qtys[(int) $it['id']] > 0) {
+                    $value += self::refundAmount($it, $qtys[(int) $it['id']]);
+                }
+            }
+            self::queueRefund($o, round($value, 2), $note, $by, $sid, 'refund_returned_order');
         } elseif ($to === 'delivered') {
             $set['delivered_at'] = $now;
             Wallet::settleSplit($s, $o['order_no'], $by);
@@ -824,7 +847,7 @@ final class Order
     }
 
     /** Money already received for a cancelled part must go back: queue an approved refund (never more than was paid). */
-    private static function queueRefund(array $o, float $amount, ?string $note, ?int $by, ?int $splitId): void
+    private static function queueRefund(array $o, float $amount, ?string $note, ?int $by, ?int $splitId, string $reasonKey = 'refund_cancelled_order'): void
     {
         $db = self::db();
         $paid = (float) $db->fetchColumn('SELECT paid_amount FROM orders WHERE id = :id', ['id' => (int) $o['id']]);
@@ -838,7 +861,7 @@ final class Order
             'order_id'     => (int) $o['id'],
             'split_id'     => $splitId,
             'amount'       => $owed,
-            'reason'       => mb_substr(__('refund_cancelled_order') . ($note ? ': ' . $note : ''), 0, 500),
+            'reason'       => mb_substr(__($reasonKey) . ($note ? ': ' . $note : ''), 0, 500),
             'method'       => 'original',
             'restock'      => 0,
             'status'       => 'approved',
@@ -1137,6 +1160,60 @@ final class Order
         self::notifyCustomer($o, __($approve ? 'notif_return_ok' : 'notif_return_bad', ['no' => $o['order_no']]), $note, 'refund_update');
     }
 
+    /** Paid money not yet refunded or waiting to be refunded (the most a new refund may be). */
+    public static function refundableAmount(array $o): float
+    {
+        $queued = (float) self::db()->fetchColumn("SELECT COALESCE(SUM(amount), 0) FROM refunds WHERE order_id = :o AND status IN ('requested','approved','processed')", ['o' => (int) $o['id']]);
+        return max(0.0, round((float) $o['paid_amount'] - $queued, 2));
+    }
+
+    /**
+     * Staff-made refund (any reason: returned parcel, damaged item, overcharge, goodwill).
+     * With a reference the money is recorded as sent now; without one it waits as "approved" for "Mark refunded".
+     */
+    public static function issueRefund(int $orderId, float $amount, string $method, ?string $account, string $reason, ?string $reference, int $by): float
+    {
+        return self::db()->transaction(static function (Database $db) use ($orderId, $amount, $method, $account, $reason, $reference, $by): float {
+            $o = self::lock($orderId);
+            $amount = round($amount, 2);
+            $max = self::refundableAmount($o);
+            if ($amount <= 0) {
+                throw new OrderException(__('refund_amount_invalid'));
+            }
+            if ($amount > $max + 0.001) {
+                throw new OrderException(__('refund_amount_max', ['amount' => money($max)]));
+            }
+            $sent = $reference !== null && $reference !== '';
+            $now = date('Y-m-d H:i:s');
+            $id = $db->insert('refunds', [
+                'refund_no'       => self::newRefundNo(),
+                'order_id'        => $orderId,
+                'amount'          => $amount,
+                'reason'          => mb_substr($reason, 0, 500),
+                'method'          => $method,
+                'account_details' => $account !== null && $account !== '' ? mb_substr($account, 0, 255) : null,
+                'restock'         => 0,
+                'status'          => $sent ? 'processed' : 'approved',
+                'reference_no'    => $sent ? mb_substr((string) $reference, 0, 100) : null,
+                'requested_by'    => $by,
+                'processed_by'    => $by,
+                'processed_at'    => $sent ? $now : null,
+            ]);
+            self::history($orderId, $o['status'], $o['status'], trim(__('hist_refund_created', ['amount' => money($amount)]) . ' ' . mb_substr($reason, 0, 300)), false, $by);
+            if ($sent) {
+                $refunded = round((float) $o['refunded_amount'] + $amount, 2);
+                $paid = (float) $o['paid_amount'];
+                $db->update('orders', [
+                    'refunded_amount' => $refunded,
+                    'payment_status'  => $refunded + 0.009 >= $paid ? 'refunded' : 'partially_refunded',
+                ], 'id = :id', ['id' => $orderId]);
+                self::history($orderId, $o['status'], $o['status'], __('hist_refunded', ['amount' => money($amount), 'ref' => (string) $reference]), true, $by);
+            }
+            Audit::log('refunds.create', 'orders', $orderId, null, ['refund_id' => $id, 'amount' => $amount, 'method' => $method, 'sent' => $sent]);
+            return $amount;
+        });
+    }
+
     /** Money sent back for approved returns: refunds -> processed, order refunded_amount / payment_status updated. */
     public static function markRefunded(int $orderId, string $reference, int $by): float
     {
@@ -1165,7 +1242,30 @@ final class Order
      * Notifications
      * ==================================================================== */
 
-    private static function notifyCustomer(array $o, string $title, ?string $message = null, ?string $event = null): void
+    private static function notifyCustomer(array $o, string $title, ?string $message = null, ?string $event = null, ?int $splitId = null): void
+    {
+        if ($event === null) {
+            self::notifyCustomerNow($o, $title, $message, $event);
+            return;
+        }
+        // placeholders for the email template (Settings → Email templates)
+        // a cancelled sub-order still lists the products it was about
+        $items = self::emailItems((int) $o['id'], $splitId, $splitId === null && $event !== 'order_cancelled');
+        $full = self::db()->fetch('SELECT * FROM orders WHERE id = :id', ['id' => (int) $o['id']]) ?: $o; // fresh totals / status for the blocks
+        $split = $splitId !== null ? self::db()->fetch('SELECT status, sub_order_no FROM order_vendor_splits WHERE id = :id', ['id' => $splitId]) : null;
+        $splitStatus = (string) ($split['status'] ?? '');
+        Notifier::withContext([
+            '_build'         => static fn() => ['progress' => EmailBlocks::progress($splitStatus ?: (string) $full['status'])] + EmailBlocks::forOrder($full, $items),
+            'name'           => (string) $o['customer_name'],
+            'order_no'       => (string) ($split['sub_order_no'] ?? $o['order_no']), // a sub-order update names that part, not the whole order
+            'total'          => money($o['grand_total']),
+            'payment_method' => __('pm_' . $o['payment_method']),
+            'status'         => __('os_' . ($splitStatus ?: $o['status'])),
+            'address'        => trim((string) $o['shipping_name'] . ', ' . (string) $o['shipping_phone'] . ', ' . (string) $o['shipping_address'], ', '),
+        ], static fn() => self::notifyCustomerNow($o, $title, $message, $event));
+    }
+
+    private static function notifyCustomerNow(array $o, string $title, ?string $message, ?string $event): void
     {
         if ($o['user_id']) {
             Notification::send((int) $o['user_id'], 'order', $title, $message ?: null, url('account/orders/' . $o['order_no']), $event);
@@ -1173,6 +1273,108 @@ final class Order
             // guest order: SMS / email to the order's contact, link to public tracking
             Notifier::contact((string) $o['customer_phone'], (string) ($o['customer_email'] ?? ''), $event, $title, $message ?: null,
                 url('track?order_no=' . rawurlencode($o['order_no']) . '&contact=' . rawurlencode((string) ($o['customer_phone'] ?: $o['customer_email']))));
+        }
+    }
+
+    /**
+     * Products for a customer email, with the seller of each ("Sold by" groups when the order has several sellers).
+     * $splitId = only that sub-order; $activeOnly = leave out cancelled lines.
+     */
+    private static function emailItems(int $orderId, ?int $splitId = null, bool $activeOnly = true): array
+    {
+        $rows = self::db()->fetchAll(
+            'SELECT i.product_id, i.product_name, i.variant_name, i.quantity, i.unit_price, i.mrp, i.line_total, s.sub_order_no, s.vendor_id, v.shop_name, v.shop_name_bn
+               FROM order_items i LEFT JOIN order_vendor_splits s ON s.id = i.split_id LEFT JOIN vendors v ON v.id = s.vendor_id
+              WHERE i.order_id = :o' . ($activeOnly ? " AND i.status <> 'cancelled'" : '') . ($splitId !== null ? ' AND i.split_id = ' . (int) $splitId : '') . '
+              ORDER BY i.split_id, i.id',
+            ['o' => $orderId]
+        );
+        foreach ($rows as &$r) { // both names: the email picks the one of its own language
+            $r['seller_en'] = $r['vendor_id'] === null ? Helpers::transIn('app_name', 'en') : (string) $r['shop_name'];
+            $r['seller_bn'] = $r['vendor_id'] === null ? Helpers::transIn('app_name', 'bn') : (string) ($r['shop_name_bn'] ?: $r['shop_name']);
+        }
+        return $rows;
+    }
+
+    /** Statuses a seller gets an email for when staff / the courier change its sub-order (Settings → Notifications → vendor_order_update). */
+    private const SELLER_EMAIL_STATUS = ['confirmed', 'shipped', 'delivered', 'cancelled', 'returned'];
+
+    /** Tell each seller about its OWN sub-order only (in-app bell + email / SMS). Never breaks the status change. */
+    private static function notifySellers(array $o, array $splitIds, string $status, ?string $note): void
+    {
+        if (!$splitIds || !in_array($status, self::SELLER_EMAIL_STATUS, true)) {
+            return;
+        }
+        try {
+            foreach (self::sellerSplits((int) $o['id'], $splitIds) as $s) {
+                $title = __('vendor_order_update_title', ['no' => $s['sub_order_no'], 'status' => __('os_' . $status)]);
+                self::emailSeller($o, $s, 'vendor_order_update', $title, ['note' => (string) ($note ?? '')], $status);
+            }
+        } catch (Throwable $e) {
+            error_log('[seller order email] ' . $e->getMessage());
+        }
+    }
+
+    /** Sub-orders of real, active sellers with their contact details. */
+    private static function sellerSplits(int $orderId, ?array $splitIds = null): array
+    {
+        return self::db()->fetchAll(
+            'SELECT s.*, v.shop_name, v.shop_name_bn, v.email AS shop_email, v.phone AS shop_phone, v.user_id, u.name AS owner, u.email AS user_email, u.lang AS owner_lang
+               FROM order_vendor_splits s JOIN vendors v ON v.id = s.vendor_id JOIN users u ON u.id = v.user_id
+              WHERE s.order_id = :o AND u.status = \'active\' AND u.deleted_at IS NULL'
+                . ($splitIds !== null ? ' AND s.id IN (' . implode(',', array_map('intval', $splitIds) ?: [0]) . ')' : '') . ' ORDER BY s.id',
+            ['o' => $orderId]
+        );
+    }
+
+    /**
+     * One email (+ bell, + SMS when switched on) to the seller of sub-order $s - only its own products and its own money.
+     * $status: for vendor_order_update, the coloured "what to do now" box.
+     */
+    private static function emailSeller(array $o, array $s, string $event, string $title, array $vars = [], string $status = ''): void
+    {
+        $db = self::db();
+        $o = $db->fetch('SELECT * FROM orders WHERE id = :id', ['id' => (int) $o['id']]) ?: $o;
+        $s = ($db->fetch('SELECT * FROM order_vendor_splits WHERE id = :id', ['id' => (int) $s['id']]) ?: []) + $s; // fresh totals after a status change
+        $mine = $db->fetchAll('SELECT product_id, product_name, variant_name, quantity, unit_price, mrp, line_total FROM order_items WHERE split_id = :s ORDER BY id', ['s' => (int) $s['id']]);
+        if (!$mine) {
+            return;
+        }
+        $m = Notifier::matrix()[$event];
+        $link = url('vendor-panel/orders/' . (int) $s['id']);
+        Notification::send((int) $s['user_id'], 'order', $title, money($s['grand_total']), $link);
+        $email = filter_var((string) $s['shop_email'], FILTER_VALIDATE_EMAIL) ? (string) $s['shop_email'] : (string) $s['user_email'];
+        if ($m['email'] && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            Helpers::withLang((string) ($s['owner_lang'] ?: lang()), static fn() => self::sellerMail($o, $s, $mine, $event, $title, $vars, $status, $email, $link));
+        }
+        if ($m['sms'] && $s['shop_phone']) {
+            Messenger::sms((string) $s['shop_phone'], __('app_name') . ': ' . $title . ' - ' . money($s['grand_total']), $event, (int) $s['user_id']);
+        }
+    }
+
+    /** The seller's email itself - runs in the seller's language. */
+    private static function sellerMail(array $o, array $s, array $mine, string $event, string $title, array $vars, string $status, string $email, string $link): void
+    {
+        $lang = lang();
+        $earning = money($s['vendor_earning']);
+        if ($status !== '') {
+            $vars['status'] = __('os_' . $status);
+            $title = __('vendor_order_update_title', ['no' => $s['sub_order_no'], 'status' => $vars['status']]);
+        }
+        $tpl = EmailTemplate::compose($event, $vars + [
+            'name' => (string) ($s['owner'] ?: $s['shop_name']), 'shop_name' => (string) $s['shop_name'],
+            'order_no' => (string) $s['sub_order_no'], 'main_order_no' => (string) $o['order_no'],
+            'total' => money($s['grand_total']), 'earning' => $earning, 'payment_method' => __('pm_' . $o['payment_method']),
+            'address' => trim((string) $o['shipping_name'] . ', ' . (string) $o['shipping_phone'] . ', ' . (string) $o['shipping_address'], ', '),
+            '_build' => static fn() => ['items' => EmailBlocks::items($mine), 'delivery' => EmailBlocks::delivery($o), 'summary' => in_array($status, ['cancelled', 'returned'], true) ? '' : EmailBlocks::sellerSummary($o, $s),
+                                       'action' => $status !== '' ? EmailBlocks::sellerAction($status, $earning) : ''],
+            'link' => $link,
+        ], $lang);
+        if ($tpl) {
+            Messenger::email($email, $tpl[0], $tpl[1], $event, (int) $s['user_id']);
+        } else { // no template row yet (migration not run): simple built-in email
+            Messenger::email($email, $title, '<p>' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '</p>' . EmailBlocks::items($mine) . EmailBlocks::sellerSummary($o, $s)
+                . EmailBlocks::buttons([[__('vendor_new_order_open'), Helpers::absoluteUrl($link), true]]), $event, (int) $s['user_id']);
         }
     }
 
@@ -1193,6 +1395,86 @@ final class Order
                     __($now <= 0 ? 'notif_out_of_stock' : 'notif_low_stock', ['name' => $p['name_en'], 'n' => $now]),
                     null, url('admin/inventory?q=' . rawurlencode($p['name_en'])));
             }
+        }
+    }
+
+    /**
+     * New-order email (and SMS when switched on) - Settings → Notifications:
+     *  - vendor_new_order: every seller in the order gets its OWN sub-order only (other sellers never see it)
+     *  - admin_new_order : the super admin(s) get the whole order (the shop's contact email when no admin has an email)
+     * Other staff and other sellers get no email (staff keep the in-app bell from notifyStaff()).
+     */
+    private static function emailNewOrder(array $o): void
+    {
+        $db = self::db();
+        $m = Notifier::matrix();
+        $esc = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        $items = $db->fetchAll('SELECT split_id, product_id, product_name, variant_name, quantity, unit_price, mrp, line_total FROM order_items WHERE order_id = :o ORDER BY id', ['o' => (int) $o['id']]);
+        $o = $db->fetch('SELECT * FROM orders WHERE id = :id', ['id' => (int) $o['id']]) ?: $o;
+        $splits = $db->fetchAll(
+            'SELECT s.*, v.shop_name, v.email AS shop_email, v.phone AS shop_phone, v.user_id, u.name AS owner, u.email AS user_email, u.status AS user_status, u.lang AS owner_lang
+               FROM order_vendor_splits s LEFT JOIN vendors v ON v.id = s.vendor_id LEFT JOIN users u ON u.id = v.user_id
+              WHERE s.order_id = :o ORDER BY s.id',
+            ['o' => (int) $o['id']]
+        );
+        $table = static fn(array $rows): string => EmailBlocks::items($rows);
+        $button = static fn(string $href, string $label) => '<p><a href="' . $esc(Helpers::absoluteUrl($href)) . '" style="display:inline-block;background:#0e7673;color:#fff;padding:9px 16px;border-radius:6px;text-decoration:none">' . $esc($label) . '</a></p>';
+        $address = $esc($o['shipping_name']) . ', ' . $esc($o['shipping_phone']) . '<br>' . nl2br($esc($o['shipping_address']));
+
+        // 1. each seller: only its own items and its own earning
+        foreach (self::sellerSplits((int) $o['id']) as $sp) {
+            self::emailSeller($o, $sp, 'vendor_new_order', __('vendor_new_order_title', ['no' => $sp['sub_order_no']]));
+        }
+
+        // 2. admin: the whole order, grouped by seller
+        if (!$m['admin_new_order']['email']) {
+            return;
+        }
+        // Settings → Notifications → "admin email for new orders" first; otherwise the super admins' login emails
+        $admins = Notifier::adminEmails();
+        if (!$admins) {
+            $admins = array_values(array_unique(array_filter(
+                array_column($db->fetchAll("SELECT email FROM users WHERE user_type = 'super_admin' AND status = 'active' AND deleted_at IS NULL AND email IS NOT NULL"), 'email'),
+                static fn($e) => (bool) filter_var($e, FILTER_VALIDATE_EMAIL)
+            )));
+        }
+        if (!$admins && filter_var((string) setting('contact_email', ''), FILTER_VALIDATE_EMAIL)) {
+            $admins = [(string) setting('contact_email')];
+        }
+        if (!$admins) {
+            return;
+        }
+        $body = '<p>' . $esc(__('admin_new_order_intro', ['no' => $o['order_no'], 'name' => $o['customer_name']])) . '</p>';
+        foreach ($splits as $s) {
+            $mine = array_values(array_filter($items, static fn($i) => (int) $i['split_id'] === (int) $s['id']));
+            if ($mine) {
+                $body .= '<p style="margin:14px 0 0"><b>' . $esc($s['sub_order_no']) . '</b> · ' . $esc($s['vendor_id'] === null ? __('in_house') : $s['shop_name']) . '</p>' . $table($mine);
+            }
+        }
+        $body .= '<p><b>' . $esc(__('total')) . ':</b> ' . $esc(money($o['grand_total'])) . ' · ' . $esc(__('pm_' . $o['payment_method'])) . '</p>'
+            . '<p style="color:#6b7a7a;margin-bottom:4px">' . $esc(__('ship_to')) . '</p><p style="margin-top:0">' . $address . '</p>'
+            . $button(url('admin/orders/' . (int) $o['id']), __('contact_mail_open_admin'));
+        $title = __('admin_new_order_title', ['no' => $o['order_no'], 'amount' => money($o['grand_total'])]);
+        // admin's own text (Settings → Email templates): {items} = the products grouped by seller
+        $build = static function () use ($splits, $items, $o, $esc): array {
+            $grouped = '';
+            foreach ($splits as $s) {
+                $mine = array_values(array_filter($items, static fn($i) => (int) $i['split_id'] === (int) $s['id']));
+                if ($mine) {
+                    $grouped .= '<div style="margin:12px 0 0;font-size:13px;color:#3d5050">🏪 <b>' . $esc($s['sub_order_no']) . '</b> · ' . $esc($s['vendor_id'] === null ? __('in_house') : $s['shop_name']) . '</div>' . EmailBlocks::items($mine);
+                }
+            }
+            return ['items' => $grouped] + array_intersect_key(EmailBlocks::forOrder($o, $items, false), array_flip(['summary', 'delivery', 'customer', 'actions']));
+        };
+        $tpl = EmailTemplate::compose('admin_new_order', [
+            '_build' => $build,
+            'name' => (string) $o['customer_name'], 'order_no' => (string) $o['order_no'], 'total' => money($o['grand_total']),
+            'payment_method' => __('pm_' . $o['payment_method']),
+            'address' => trim((string) $o['shipping_name'] . ', ' . (string) $o['shipping_phone'] . ', ' . (string) $o['shipping_address'], ', '),
+            'link' => url('admin/orders/' . (int) $o['id']),
+        ]);
+        foreach ($admins as $to) {
+            $tpl ? Messenger::email($to, $tpl[0], $tpl[1], 'admin_new_order') : Messenger::email($to, $title, $body, 'admin_new_order');
         }
     }
 

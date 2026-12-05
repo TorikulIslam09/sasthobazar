@@ -45,6 +45,7 @@ class OrderController extends Controller
             'area'         => OrderView::area($o),
             'errors'       => $_SESSION['_errors'] ?? [],
             'placed'       => Helpers::str('placed') === '1',
+            'trackEvent'   => Helpers::str('placed') === '1' ? SiteCode::purchase($o, OrderView::items((int) $o['id'])) : '',
         ]);
         unset($_SESSION['_errors']);
         Helpers::clearOld();
@@ -180,6 +181,7 @@ class OrderController extends Controller
             'items'      => OrderView::items((int) $o['id']),
             'area'       => OrderView::area($o),
             'canAccount' => $o['user_id'] === null && !Auth::check(),
+            'trackEvent' => SiteCode::purchase($o, OrderView::items((int) $o['id'])),
             'phoneTaken' => $phone !== '' && User::phoneExists($phone),
             'errors'     => $_SESSION['_errors'] ?? [],
         ]);

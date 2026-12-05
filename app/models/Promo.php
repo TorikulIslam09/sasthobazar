@@ -91,6 +91,59 @@ final class Promo
         };
     }
 
+    /**
+     * SQL condition (alias p = products) that is true when a running price / buy-X-get-Y offer covers the product
+     * (same rules as covers()). Only integers from the offers table go into it. '0' when no offer is running.
+     */
+    public static function coverSql(): string
+    {
+        $parts = [];
+        foreach (['price', 'bogo'] as $kind) {
+            foreach (self::active()[$kind] ?? [] as $o) {
+                $parts[] = self::coverOneSql($o);
+            }
+        }
+        return $parts ? '(' . implode(' OR ', array_unique($parts)) . ')' : '0';
+    }
+
+    /** SQL condition (alias p = products) for one offer - same rules as covers(). Only integers from the offers table go into it. */
+    private static function coverOneSql(array $o): string
+    {
+        $in = static fn(string $col, array $ids): string => $ids ? $col . ' IN (' . implode(',', array_map('intval', array_slice($ids, 0, 2000))) . ')' : '0';
+        $c = [];
+        if ($o['vendor_id'] !== null) {
+            $c[] = 'p.vendor_id = ' . (int) $o['vendor_id'];
+        }
+        $ids = $o['ids'] ?? self::ids($o);
+        $c[] = match ($o['applies_to']) {
+            'product'  => $in('p.id', $ids),
+            'category' => $in('p.category_id', self::categoryScope($ids)),
+            'brand'    => $in('p.brand_id', $ids),
+            'vendor'   => $ids ? $in('p.vendor_id', $ids) : ($o['vendor_id'] !== null ? '1' : '0'),
+            default    => '1',
+        };
+        return '(' . implode(' AND ', $c) . ')';
+    }
+
+    /**
+     * SQL price after the best running price offer (Offers module) on a base-price expression - same maths as
+     * bestPrice() / unitSaving(), so listing filters and sorting ("discounted", "discount", min % off, price range)
+     * see offer prices too. Returns $base itself when no price offer is running. Only numbers from the offers table go in.
+     */
+    public static function priceSql(string $base): string
+    {
+        $cases = [];
+        foreach (self::active()['price'] ?? [] as $o) {
+            $v = sprintf('%.4F', max(0.0, (float) $o['value']));
+            $off = $o['type'] === 'percent' ? "({$base}) * {$v} / 100" : $v;
+            if ($o['type'] === 'percent' && $o['max_discount'] !== null && (float) $o['max_discount'] > 0) {
+                $off = "LEAST({$off}, " . sprintf('%.4F', (float) $o['max_discount']) . ')';
+            }
+            $cases[] = 'CASE WHEN ' . self::coverOneSql($o) . " THEN ({$base}) - ROUND(GREATEST(0, LEAST({$off}, ({$base}))), 2) ELSE ({$base}) END";
+        }
+        return $cases ? 'LEAST(' . $base . ', ' . implode(', ', $cases) . ')' : $base;
+    }
+
     private static function categoryScope(array $ids): array
     {
         static $cache = [];
@@ -240,6 +293,20 @@ final class Promo
             }
             if ($ids && $eligible >= (float) $o['min_order_amount']) {
                 return ['offer' => $o, 'line_ids' => $ids];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Free-delivery offer picked for this product (product / category / brand / seller offers), for its badge.
+     * Shop-wide ones are left out: the top bar already says "free delivery over ৳X" for those.
+     */
+    public static function freeShipFor(array $product): ?array
+    {
+        foreach (self::active()['free_shipping'] as $o) {
+            if (($o['applies_to'] !== 'all' || $o['vendor_id'] !== null) && self::covers($o, $product)) {
+                return $o;
             }
         }
         return null;

@@ -47,13 +47,23 @@ $core = $page && in_array($page['slug'], AdminPageController::CORE, true);
         </div>
         <div class="col-md-6">
             <label class="form-label" for="mt"><?= e(__('meta_title')) ?></label>
-            <input class="<?= $cls('meta_title') ?>" id="mt" name="meta_title" value="<?= e($val('meta_title')) ?>" maxlength="255">
+            <input class="<?= $cls('meta_title') ?>" id="mt" name="meta_title" value="<?= e($val('meta_title')) ?>" maxlength="255" placeholder="<?= e(__('seo_auto_placeholder')) ?>">
             <?= $err('meta_title') ?>
         </div>
         <div class="col-md-6">
             <label class="form-label" for="md"><?= e(__('meta_description')) ?></label>
-            <input class="<?= $cls('meta_description') ?>" id="md" name="meta_description" value="<?= e($val('meta_description')) ?>" maxlength="500">
+            <input class="<?= $cls('meta_description') ?>" id="md" name="meta_description" value="<?= e($val('meta_description')) ?>" maxlength="500" placeholder="<?= e(__('seo_auto_placeholder')) ?>">
             <?= $err('meta_description') ?>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="mtbn"><?= e(__('meta_title_bn')) ?></label>
+            <input class="<?= $cls('meta_title_bn') ?>" id="mtbn" name="meta_title_bn" value="<?= e($val('meta_title_bn')) ?>" maxlength="255" lang="bn" placeholder="<?= e(__('seo_auto_placeholder')) ?>">
+            <?= $err('meta_title_bn') ?>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="mdbn"><?= e(__('meta_description_bn')) ?></label>
+            <input class="<?= $cls('meta_description_bn') ?>" id="mdbn" name="meta_description_bn" value="<?= e($val('meta_description_bn')) ?>" maxlength="500" lang="bn" placeholder="<?= e(__('seo_auto_placeholder')) ?>">
+            <?= $err('meta_description_bn') ?>
         </div>
         <div class="col-6 col-md-2">
             <label class="form-label" for="so"><?= e(__('sort_order')) ?></label>

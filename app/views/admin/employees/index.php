@@ -62,8 +62,17 @@
                 $locked = $u['locked_until'] && strtotime($u['locked_until']) > time(); ?>
                 <tr>
                     <td>
-                        <div class="fw-semibold"><?= e($u['name']) ?> <?php if ($isSelf): ?><span class="badge bg-info"><?= e(__('you')) ?></span><?php endif; ?></div>
-                        <div class="small text-muted text-break"><?= e($u['email']) ?></div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="rounded-circle overflow-hidden bg-light border d-inline-grid flex-shrink-0 text-secondary" style="width:36px;height:36px;place-items:center">
+                                <?php if (!empty($u['avatar'])): ?><img src="<?= e(url($u['avatar'])) ?>" alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy"><?php else: ?><i class="bi bi-person"></i><?php endif; ?>
+                            </span>
+                            <div class="min-w-0">
+                                <div class="fw-semibold"><?= e($u['name']) ?> <?php if ($isSelf): ?><span class="badge bg-info"><?= e(__('you')) ?></span><?php endif; ?>
+                                    <?php if (!empty($u['blood_group'])): ?><span class="badge bg-danger-subtle text-danger" title="<?= e(__('blood_group')) ?>"><i class="bi bi-droplet-fill"></i> <?= e($u['blood_group']) ?></span><?php endif; ?></div>
+                                <?php if (!empty($u['designation'])): ?><div class="small text-success"><?= e($u['designation']) ?></div><?php endif; ?>
+                                <div class="small text-muted text-break"><?= e($u['email']) ?></div>
+                            </div>
+                        </div>
                     </td>
                     <td class="d-none d-md-table-cell"><?= e($u['phone'] ?? '—') ?></td>
                     <td>
@@ -79,6 +88,11 @@
                     </td>
                     <td class="d-none d-lg-table-cell small"><?= $u['last_login_at'] ? e(dt($u['last_login_at'])) : '<span class="text-muted">' . e(__('never')) . '</span>' ?></td>
                     <td class="text-end text-nowrap">
+                        <?php if ($isSelf || $manageable): ?>
+                            <a class="btn btn-sm <?= !empty($u['avatar']) ? 'btn-outline-success' : 'btn-outline-secondary' ?>" href="<?= e(url($isSelf ? 'admin/profile/id-card' : 'admin/employees/' . $u['id'] . '/id-card')) ?>"
+                               title="<?= e(__(!empty($u['avatar']) ? 'idc_title' : 'idc_need_photo')) ?>"><i class="bi bi-person-vcard"></i></a>
+                        <?php endif; ?>
+                        <?php if (!$isSelf && !$isSuper): ?><?= View::partial('admin/_view_as_button', ['uid' => (int) $u['id'], 'status' => $u['status']]) ?><?php endif; ?>
                         <?php if ($isSelf): ?>
                             <a class="btn btn-sm btn-outline-primary" href="<?= e(url('admin/profile')) ?>"><i class="bi bi-person-gear"></i></a>
                         <?php elseif ($manageable && can('employees.edit')): ?>

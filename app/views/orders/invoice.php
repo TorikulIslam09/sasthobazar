@@ -22,7 +22,7 @@
                 <?php if (Tax::regNo() !== ''): ?><div class="small text-muted"><?= e(__('vat_reg_no')) ?>: <?= e(Tax::regNo()) ?></div><?php endif; ?>
             </div>
             <div class="text-end">
-                <div class="fs-5 fw-bold"><?= e(__('invoice')) ?></div>
+                <h1 class="fs-5 fw-bold m-0"><?= e(__('invoice')) ?></h1>
                 <div>#<?= e($o['order_no']) ?></div>
                 <div class="small"><?= e(dt($o['placed_at'], 'd M Y, h:i A')) ?></div>
                 <div class="small"><?= e(__('status')) ?>: <?= e(__('os_' . $o['status'])) ?></div>

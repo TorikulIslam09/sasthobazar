@@ -2,7 +2,7 @@
 /**
  * Generic report page. Vars: $key, $group (reports|accounting), $icon, $filters, $f, $report, $options
  */
-$base = ($group === 'accounting' ? 'admin/accounting/' : 'admin/reports/') . $key;
+$base = match ($group) { 'accounting' => 'admin/accounting/', 'fin_reports' => 'admin/finance/reports/', default => 'admin/reports/' } . $key;
 $query = array_filter($_GET, static fn($v) => is_scalar($v) && $v !== '');
 unset($query['format']);
 $qs = static fn(array $extra = []) => ($q = http_build_query(array_merge($query, $extra))) !== '' ? '?' . $q : '';
@@ -40,7 +40,14 @@ $has = static fn(string $flt) => in_array($flt, $filters, true);
     </div>
 </div>
 
-<?php if ($group === 'accounting'): ?>
+<?php if ($group === 'fin_reports'): ?>
+    <?= View::partial('admin/finance/_nav', ['active' => 'reports']) ?>
+    <ul class="nav nav-pills small mb-3 d-print-none flex-nowrap overflow-auto">
+        <?php foreach (FinanceReports::LIST as $k => [$ic]): ?>
+            <li class="nav-item"><a class="nav-link text-nowrap<?= $k === $key ? ' active' : '' ?>" href="<?= e(url('admin/finance/reports/' . $k)) ?>"><i class="bi <?= e($ic) ?>"></i> <?= e(__('rp_' . $k)) ?></a></li>
+        <?php endforeach; ?>
+    </ul>
+<?php elseif ($group === 'accounting'): ?>
     <?= View::partial('admin/accounting/_nav', ['active' => $key]) ?>
 <?php else: ?>
     <ul class="nav nav-pills small mb-3 d-print-none flex-nowrap overflow-auto">
@@ -151,6 +158,24 @@ $has = static fn(string $flt) => in_array($flt, $filters, true);
                 </select>
             </div>
         <?php endif; ?>
+        <?php // business finance filters
+        $finSelects = [
+            'investor'     => [__('fin_investor'), array_map(static fn($r) => [$r['id'], $r['name']], $options['investors'] ?? [])],
+            'pay_method'   => [__('rp_method'), array_map(static fn($m) => [$m, __('acc_pm_' . $m)], FinLedger::METHODS)],
+            'exp_category' => [__('category'), array_map(static fn($c) => [$c['id'], tr($c['name_bn'], $c['name_en'])], $options['expCategories'] ?? [])],
+            'exp_status'   => [__('status'), array_map(static fn($s) => [$s, __('fexp_' . $s)], Expense::STATUSES)],
+            'cod_status'   => [__('status'), array_map(static fn($s) => [$s, __('fcod_' . $s)], CodCollection::STATUSES)],
+            'account'      => [__('fin_account'), array_map(static fn($a) => [$a['id'], $a['name']], $options['accounts'] ?? [])],
+        ];
+        foreach ($finSelects as $flt => [$label, $opts]): if (!$has($flt)) { continue; } ?>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="f_<?= $flt ?>"><?= e($label) ?></label>
+                <select class="form-select form-select-sm" id="f_<?= $flt ?>" name="<?= $flt ?>">
+                    <option value=""><?= e(__('all')) ?></option>
+                    <?php foreach ($opts as [$v, $l]): ?><option value="<?= e((string) $v) ?>" <?= (string) $f[$flt] === (string) $v ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?>
+                </select>
+            </div>
+        <?php endforeach; ?>
         <div class="col-6 col-md-auto">
             <button class="btn btn-brand btn-sm w-100"><i class="bi bi-funnel"></i> <?= e(__('apply')) ?></button>
         </div>
@@ -173,7 +198,7 @@ $has = static fn(string $flt) => in_array($flt, $filters, true);
 <?php if (!empty($report['chart']) && !empty($report['chart']['labels'])): $ch = $report['chart']; ?>
     <div class="card border-0 shadow-sm mb-3">
         <div class="card-body">
-            <div style="height: 260px"><canvas data-chart="<?= e(json_encode(['type' => $ch['type'] ?? 'bar', 'labels' => $ch['labels'], 'datasets' => $ch['datasets'], 'money' => true], JSON_UNESCAPED_UNICODE)) ?>" aria-label="<?= e($report['title']) ?>" role="img"></canvas></div>
+            <div style="height: 260px"><canvas data-chart="<?= e(json_encode(['type' => $ch['type'] ?? 'bar', 'labels' => $ch['labels'], 'datasets' => $ch['datasets'], 'money' => true, 'moneyDoughnut' => $group === 'fin_reports'], JSON_UNESCAPED_UNICODE)) ?>" aria-label="<?= e($report['title']) ?>" role="img"></canvas></div>
         </div>
     </div>
 <?php endif; ?>

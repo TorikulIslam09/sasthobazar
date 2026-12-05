@@ -43,6 +43,16 @@ class Supplier extends Model
         );
     }
 
+    /** Names of active suppliers (suggestions for a product's source). */
+    public static function names(): array
+    {
+        try {
+            return array_column(self::options(), 'name');
+        } catch (Throwable $e) {
+            return [];
+        }
+    }
+
     public static function options(bool $activeOnly = true): array
     {
         return static::db()->fetchAll('SELECT id, name, is_active FROM suppliers' . ($activeOnly ? ' WHERE is_active = 1' : '') . ' ORDER BY name');

@@ -62,6 +62,8 @@ class AdminEmployeeController extends Controller
                 'password_hash' => password_hash($in['password'], PASSWORD_DEFAULT),
                 'lang'          => in_array($in['lang'] ?? '', ['bn', 'en'], true) ? $in['lang'] : 'bn',
                 'status'        => $in['status'],
+                'designation'   => trim((string) ($in['designation'] ?? '')) ?: null,
+                'blood_group'   => in_array($in['blood_group'] ?? '', IdCard::BLOOD_GROUPS, true) ? $in['blood_group'] : null,
                 'email_verified_at' => date('Y-m-d H:i:s'),
             ]);
         } catch (PDOException $e) {
@@ -70,6 +72,17 @@ class AdminEmployeeController extends Controller
                 return;
             }
             throw $e;
+        }
+        // welcome email (text: Settings → Email templates, on / off: Settings → Notifications); never the password
+        try {
+            $r = $this->db->fetch('SELECT name, name_bn FROM roles WHERE id = :id', ['id' => (int) $in['role_id']]) ?: [];
+            $role = (string) (($in['lang'] ?? 'bn') === 'bn' && !empty($r['name_bn']) ? $r['name_bn'] : ($r['name'] ?? ''));
+            Notifier::withContext(
+                ['email' => strtolower($in['email']), 'phone' => (string) ($in['phone'] ?? ''), 'role' => $role, 'added_by' => (string) (Auth::user()['name'] ?? __('app_name'))],
+                static fn() => Notifier::user((int) $id, 'welcome_employee', __('welcome_employee_title', ['shop' => __('app_name')]), null, url('admin/login'))
+            );
+        } catch (Throwable $e) {
+            error_log('[employee welcome email] ' . $e->getMessage());
         }
         flash('success', __('employee_saved'));
         redirect('admin/employees');
@@ -96,6 +109,8 @@ class AdminEmployeeController extends Controller
             'email' => strtolower($in['email']),
             'phone' => ($in['phone'] ?? '') !== '' ? Auth::normalizePhone($in['phone']) : null,
             'lang'  => in_array($in['lang'] ?? '', ['bn', 'en'], true) ? $in['lang'] : $user['lang'],
+            'designation' => trim((string) ($in['designation'] ?? '')) ?: null,
+            'blood_group' => in_array($in['blood_group'] ?? '', IdCard::BLOOD_GROUPS, true) ? $in['blood_group'] : null,
         ];
         if ($user['user_type'] === 'employee') {
             $data['role_id'] = (int) $in['role_id'];
@@ -198,6 +213,8 @@ class AdminEmployeeController extends Controller
             'phone'    => 'phone',
             'password' => ($isNew ? 'required|' : '') . 'min:8|max:72',
             'status'   => 'required|in:active,inactive',
+            'designation' => 'max:100',
+            'blood_group' => 'in:' . implode(',', IdCard::BLOOD_GROUPS),
         ];
         $errors = $this->validate($in, $rules);
 

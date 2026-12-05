@@ -31,6 +31,20 @@ $err = static fn(string $k) => View::partial('partials/field_error', ['errors' =
             <?= $err('phone') ?>
         </div>
         <div class="col-md-6">
+            <label class="form-label" for="designation"><?= e(__('designation')) ?></label>
+            <input class="<?= $cls('designation') ?>" id="designation" name="designation" maxlength="100" value="<?= e($v('designation')) ?>" placeholder="<?= e(__('designation_ph')) ?>">
+            <div class="form-text"><?= e(__('idc_shown_on_card')) ?></div>
+            <?= $err('designation') ?>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="blood_group"><?= e(__('blood_group')) ?></label>
+            <select class="<?= $cls('blood_group', 'form-select') ?>" id="blood_group" name="blood_group">
+                <option value=""><?= e(__('idc_blood_unknown')) ?></option>
+                <?php foreach (IdCard::BLOOD_GROUPS as $bg): ?><option value="<?= e($bg) ?>" <?= $v('blood_group') === $bg ? 'selected' : '' ?>><?= e($bg) ?></option><?php endforeach; ?>
+            </select>
+            <?= $err('blood_group') ?>
+        </div>
+        <div class="col-md-6">
             <label class="form-label" for="role_id"><?= e(__('role')) ?> *</label>
             <?php if ($isSuper): ?>
                 <input class="form-control" value="<?= e(__('super_admin')) ?>" disabled>

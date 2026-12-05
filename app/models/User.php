@@ -7,16 +7,6 @@ class User extends Model
 
     public const STAFF_TYPES = ['super_admin', 'employee'];
 
-    public static function findByEmail(string $email): ?array
-    {
-        return static::db()->fetch('SELECT * FROM users WHERE email = :e AND deleted_at IS NULL', ['e' => strtolower(trim($email))]);
-    }
-
-    public static function findByPhone(string $phone): ?array
-    {
-        return static::db()->fetch('SELECT * FROM users WHERE phone = :p AND deleted_at IS NULL', ['p' => Auth::normalizePhone($phone)]);
-    }
-
     public static function phoneExists(string $phone, int $exceptId = 0): bool
     {
         return (bool) static::db()->fetchColumn('SELECT 1 FROM users WHERE phone = :p AND id <> :id', ['p' => Auth::normalizePhone($phone), 'id' => $exceptId]);
@@ -30,7 +20,7 @@ class User extends Model
     public static function createCustomer(string $name, string $phone, ?string $email, string $password): int
     {
         $roleId = static::db()->fetchColumn("SELECT id FROM roles WHERE slug = 'customer'");
-        return static::create([
+        $id = static::create([
             'role_id'       => $roleId ? (int) $roleId : null,
             'user_type'     => 'customer',
             'name'          => $name,
@@ -40,6 +30,14 @@ class User extends Model
             'lang'          => lang(),
             'status'        => 'active',
         ]);
+        // welcome email / SMS (text: Settings → Email templates, on / off: Settings → Notifications)
+        try {
+            Notifier::withContext(['phone' => Auth::normalizePhone($phone), 'email' => (string) $email],
+                static fn() => Notifier::user($id, 'welcome_customer', __('welcome_customer_title', ['shop' => __('app_name')]), null, url('account')));
+        } catch (Throwable $e) {
+            error_log('[welcome email] ' . $e->getMessage());
+        }
+        return $id;
     }
 
     /* ---------------- Staff (super admins + employees) ---------------- */
@@ -76,7 +74,7 @@ class User extends Model
         [$w, $p] = self::staffWhere($filters);
         return static::db()->fetchAll(
             "SELECT u.id, u.name, u.email, u.phone, u.user_type, u.status, u.role_id, u.last_login_at, u.created_at,
-                    u.locked_until, r.name AS role_name, r.name_bn AS role_name_bn
+                    u.locked_until, u.avatar, u.designation, u.blood_group, r.name AS role_name, r.name_bn AS role_name_bn
                FROM users u LEFT JOIN roles r ON r.id = u.role_id
               WHERE {$w}
            ORDER BY u.user_type = 'super_admin' DESC, u.name

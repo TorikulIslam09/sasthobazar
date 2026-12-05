@@ -108,16 +108,6 @@ class VendorType extends Model
         return false;
     }
 
-    /** Type's default commission for a vendor id (null when not set). */
-    public static function rateForVendor(int $vendorId): ?float
-    {
-        $r = static::db()->fetchColumn(
-            'SELECT t.commission_rate FROM vendors v JOIN vendor_types t ON t.id = v.vendor_type_id WHERE v.id = :id',
-            ['id' => $vendorId]
-        );
-        return ($r === false || $r === null) ? null : (float) $r;
-    }
-
     public static function vendorCount(int $typeId): int
     {
         return (int) static::db()->fetchColumn('SELECT COUNT(*) FROM vendors WHERE vendor_type_id = :t AND deleted_at IS NULL', ['t' => $typeId]);

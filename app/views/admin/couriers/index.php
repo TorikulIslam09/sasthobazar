@@ -3,6 +3,7 @@ $canEdit = can('couriers.edit');
 ?>
 <h1 class="h4 mb-3"><i class="bi bi-bicycle"></i> <?= e(__('couriers')) ?></h1>
 <?= View::partial('admin/shipments/_nav', ['active' => 'couriers']) ?>
+<?= View::partial('admin/settings/_integrations_lock') ?>
 
 <form method="post" action="<?= e(url('admin/couriers/mock-mode')) ?>" class="alert <?= $mockMode ? 'alert-warning' : 'alert-success' ?> d-flex flex-wrap align-items-center gap-2">
     <?= csrf_field() ?>
@@ -20,7 +21,9 @@ $canEdit = can('couriers.edit');
             <form method="post" action="<?= e(url('admin/couriers/' . (int) $c['id'])) ?>" class="card border-0 shadow-sm h-100">
                 <?= csrf_field() ?>
                 <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                    <span class="fw-semibold"><?= e($c['name']) ?> <code class="small"><?= e($c['code']) ?></code></span>
+                    <span class="fw-semibold"><?= e($c['name']) ?> <code class="small"><?= e($c['code']) ?></code>
+                        <?php if ($c['code'] === Courier::defaultCode()): ?><span class="badge text-bg-warning"><i class="bi bi-star-fill"></i> <?= e(__('default')) ?></span>
+                        <?php elseif ($canEdit): ?><button class="btn btn-link btn-sm p-0 ms-1 align-baseline" formaction="<?= e(url('admin/couriers/' . (int) $c['id'] . '/default')) ?>"><i class="bi bi-star"></i> <?= e(__('make_default')) ?></button><?php endif; ?></span>
                     <span>
                         <?php if ($adapter && $c['code'] !== 'self'): ?><span class="badge text-bg-<?= $adapter->configured() ? 'success' : 'secondary' ?>"><?= e(__($adapter->configured() ? 'keys_set' : 'keys_missing')) ?></span>
                             <span class="badge text-bg-<?= $adapter->isMock() ? 'warning' : 'primary' ?>"><?= e(__($adapter->isMock() ? 'mock' : 'live')) ?></span><?php endif; ?>
@@ -32,6 +35,10 @@ $canEdit = can('couriers.edit');
                     <div class="col-md-6"><label class="form-label mb-0" for="n<?= (int) $c['id'] ?>"><?= e(__('name')) ?></label><input class="form-control form-control-sm" id="n<?= (int) $c['id'] ?>" name="name" value="<?= e($c['name']) ?>" maxlength="100" <?= $canEdit ? '' : 'disabled' ?>></div>
                     <div class="col-md-6"><label class="form-label mb-0" for="p<?= (int) $c['id'] ?>"><?= e(__('phone')) ?></label><input class="form-control form-control-sm" id="p<?= (int) $c['id'] ?>" name="phone" value="<?= e($c['phone']) ?>" maxlength="20" <?= $canEdit ? '' : 'disabled' ?>></div>
                     <?php if ($c['code'] !== 'self'): ?>
+                        <?php if ($adapter && (int) $c['is_active'] && ($why = $adapter->mockReasons())): ?>
+                            <div class="col-12"><div class="alert alert-danger py-2 mb-1"><b><i class="bi bi-exclamation-triangle-fill"></i> <?= e(__('mock_not_sent', ['courier' => $c['name']])) ?></b>
+                                <ul class="mb-0 ps-3"><?php foreach ($why as $w): ?><li><?= e($w) ?></li><?php endforeach; ?></ul></div></div>
+                        <?php endif; ?>
                         <div class="col-12"><label class="form-label mb-0" for="u<?= (int) $c['id'] ?>"><?= e(__('api_base_url')) ?></label><input class="form-control form-control-sm" id="u<?= (int) $c['id'] ?>" name="api_base_url" value="<?= e($c['api_base_url']) ?>" maxlength="255" <?= $canEdit ? '' : 'disabled' ?>></div>
                         <?php if ($c['code'] !== 'pathao'): ?><div class="col-md-6"><label class="form-label mb-0" for="k<?= (int) $c['id'] ?>"><?= e(__('api_key')) ?></label><input class="form-control form-control-sm" id="k<?= (int) $c['id'] ?>" name="api_key" type="password" autocomplete="off" placeholder="<?= $c['api_key'] ? '•••••• (' . e(__('saved')) . ')' : '' ?>" <?= $canEdit ? '' : 'disabled' ?>></div><?php endif; ?>
                         <div class="col-md-6"><label class="form-label mb-0" for="s<?= (int) $c['id'] ?>"><?= e(__($c['code'] === 'pathao' ? 'cfg_client_secret' : 'api_secret')) ?></label><input class="form-control form-control-sm" id="s<?= (int) $c['id'] ?>" name="api_secret" type="password" autocomplete="off" placeholder="<?= $c['api_secret'] ? '•••••• (' . e(__('saved')) . ')' : '' ?>" <?= $canEdit ? '' : 'disabled' ?>></div>

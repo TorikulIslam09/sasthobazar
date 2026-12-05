@@ -19,7 +19,7 @@ final class ProductCsv
 {
     public const COLUMNS = [
         'id', 'sku', 'barcode', 'name_en', 'name_bn', 'product_type', 'generic_name', 'strength', 'dosage_form', 'pack_size',
-        'unit', 'category', 'brand', 'vendor', 'price', 'sale_price', 'purchase_price', 'vat_percent', 'requires_prescription',
+        'unit', 'category', 'brand', 'vendor', 'price', 'sale_price', 'purchase_price', 'vat_percent', 'requires_prescription', 'cod_available',
         'status', 'is_featured', 'min_order_qty', 'max_order_qty', 'short_description', 'description', 'indications',
         'usage_instructions', 'side_effects', 'slug', 'meta_title', 'meta_description', 'meta_keywords', 'images',
     ];
@@ -30,6 +30,7 @@ final class ProductCsv
         'generic' => 'generic_name', 'mrp' => 'price', 'regular_price' => 'price', 'cost_price' => 'purchase_price',
         'cost' => 'purchase_price', 'vat' => 'vat_percent', 'rx' => 'requires_prescription',
         'prescription_required' => 'requires_prescription', 'rx_required' => 'requires_prescription',
+        'cod' => 'cod_available', 'cash_on_delivery' => 'cod_available',
         'category_slug' => 'category', 'brand_slug' => 'brand', 'company' => 'brand', 'manufacturer' => 'brand',
         'vendor_slug' => 'vendor', 'featured' => 'is_featured', 'usage' => 'usage_instructions', 'dosage' => 'usage_instructions',
         'image' => 'images', 'image_url' => 'images', 'image_urls' => 'images', 'photo' => 'images', 'photos' => 'images', 'picture' => 'images',
@@ -60,6 +61,29 @@ final class ProductCsv
         'side_effects' => 20000, 'meta_title' => 255, 'meta_description' => 500, 'meta_keywords' => 255,
     ];
 
+    /**
+     * "Move to another site" file (Products → Export for live site): no local ids (they mean nothing on the other site),
+     * category as a name path (created there when missing), brand by name, photos as file names inside the same ZIP.
+     */
+    public const TRANSFER_COLUMNS = [
+        'sku', 'barcode', 'name_en', 'name_bn', 'product_type', 'generic_name', 'strength', 'dosage_form', 'pack_size',
+        'unit', 'main_category', 'subcategory', 'child_category', 'brand', 'vendor', 'price', 'sale_price', 'purchase_price', 'vat_percent',
+        'requires_prescription', 'cod_available', 'status', 'is_featured', 'min_order_qty', 'max_order_qty', 'short_description', 'description',
+        'indications', 'usage_instructions', 'side_effects', 'slug', 'meta_title', 'meta_description', 'meta_keywords', 'images',
+    ];
+
+    /** One transfer row. $path = category names from the top, $images = photo cell (file names in the ZIP / https links). */
+    public static function transferRow(array $p, array $path, string $images): array
+    {
+        $row = array_combine(self::COLUMNS, self::exportRow($p));
+        $row['brand'] = (string) ($p['brand_name'] ?? '');
+        $row['main_category'] = $path[0] ?? '';
+        $row['subcategory'] = $path[1] ?? '';
+        $row['child_category'] = implode(' / ', array_slice($path, 2));
+        $row['images'] = $images;
+        return array_map(static fn($k) => $row[$k] ?? '', self::TRANSFER_COLUMNS);
+    }
+
     public const MAX_ROWS = 5000;
     public const MAX_BYTES = 5 * 1024 * 1024;
     private const MAX_REPORTED_ERRORS = 200;
@@ -80,7 +104,7 @@ final class ProductCsv
             $p['id'], $p['sku'], $p['barcode'], $p['name_en'], $p['name_bn'], $p['product_type'], $p['generic_name'],
             $p['strength'], $p['dosage_form'], $p['pack_size'], $p['unit'], $p['category_slug'], $p['brand_slug'],
             $p['vendor_slug'], $p['mrp'], ((float) $p['price'] < (float) $p['mrp']) ? $p['price'] : '', $p['cost_price'],
-            $p['vat_percent'], $p['requires_prescription'], $p['status'], $p['is_featured'], $p['min_order_qty'],
+            $p['vat_percent'], $p['requires_prescription'], $p['cod_available'] ?? 1, $p['status'], $p['is_featured'], $p['min_order_qty'],
             $p['max_order_qty'], $p['short_description'], $p['description'], $p['indications'], $p['usage_instructions'] ?? '',
             $p['side_effects'], $p['slug'], $p['meta_title'], $p['meta_description'], $p['meta_keywords'] ?? '',
             '', // images: empty = keep the current photos when this file is imported again
@@ -93,17 +117,17 @@ final class ProductCsv
         $rows = [
             array_merge($blank, [
                 'sku' => 'NAPA-500', 'name_en' => 'Napa 500 mg Tablet', 'name_bn' => 'নাপা ৫০০ মি.গ্রা. ট্যাবলেট',
-                'product_type' => 'otc', 'generic_name' => 'Paracetamol', 'strength' => '500 mg', 'dosage_form' => 'Tablet',
+                'product_type' => 'medicine', 'generic_name' => 'Paracetamol', 'strength' => '500 mg', 'dosage_form' => 'Tablet',
                 'pack_size' => '10x10', 'unit' => 'strip', 'category' => 'otc-medicine', 'brand' => 'Beximco Pharmaceuticals',
                 'price' => '12.00', 'sale_price' => '11.50', 'purchase_price' => '10.00', 'vat_percent' => '0',
-                'requires_prescription' => '0', 'status' => 'draft', 'is_featured' => '0', 'min_order_qty' => '1',
+                'requires_prescription' => '0', 'cod_available' => '1', 'status' => 'draft', 'is_featured' => '0', 'min_order_qty' => '1',
                 'short_description' => 'Fever and pain relief', 'usage_instructions' => '1-2 tablets every 4-6 hours. Max 8 tablets a day.',
                 'images' => 'NAPA-500.jpg|NAPA-500-back.jpg',
             ]),
             array_merge($blank, [
                 'sku' => 'SECLO-20', 'name_en' => 'Seclo 20 mg Capsule', 'product_type' => 'medicine', 'generic_name' => 'Omeprazole',
                 'strength' => '20 mg', 'dosage_form' => 'Capsule', 'unit' => 'strip', 'category' => 'prescription-medicine',
-                'brand' => 'Square Pharmaceuticals', 'price' => '60.00', 'requires_prescription' => '1', 'status' => 'draft',
+                'brand' => 'Square Pharmaceuticals', 'price' => '60.00', 'requires_prescription' => '1', 'cod_available' => '1', 'status' => 'draft',
                 'min_order_qty' => '1', 'usage_instructions' => '1 capsule before breakfast, or as directed by the physician.',
             ]),
         ];
@@ -389,13 +413,7 @@ final class ProductCsv
     {
         $path = mb_strtolower(implode(' ', array_map(static fn($k) => (string) ($r[$k] ?? ''), array_merge(['category'], self::PATH_COLUMNS))));
         $rx = self::bool((string) ($r['requires_prescription'] ?? '')) === 1;
-        if (preg_match('/device|equipment|electronic|thermomet|monitor|oximet|glucomet|nebuli/u', $path)) {
-            return 'device';
-        }
-        if (preg_match('/medicine|homeopath|herbal|unani|ayurved|veterinar|antibiot|drug|pharma/u', $path)) {
-            return $rx && trim((string) ($r['generic_name'] ?? '')) !== '' ? 'medicine' : 'otc';
-        }
-        return 'general';
+        return ProductType::guessFromText($path, $rx);
     }
 
     private function err(int $line, string $field, string $msg): void
@@ -441,6 +459,17 @@ final class ProductCsv
             if ($current) {
                 if (isset($seenIds[$current['id']])) {
                     $this->err($line, 'sku', __('import_dup_in_file', ['line' => num($seenIds[$current['id']])]));
+                    return null;
+                }
+                $seenIds[$current['id']] = $line;
+            }
+        }
+        // a transfer file has no ids: the same product on this site is found by its web address (slug)
+        if (!$current && !empty($o['match_slug']) && $has('slug')) {
+            $current = Database::getInstance()->fetch('SELECT * FROM products WHERE slug = :s AND deleted_at IS NULL LIMIT 1', ['s' => mb_strtolower($r['slug'])]);
+            if ($current) {
+                if (isset($seenIds[$current['id']])) {
+                    $this->err($line, 'slug', __('import_dup_in_file', ['line' => num($seenIds[$current['id']])]));
                     return null;
                 }
                 $seenIds[$current['id']] = $line;
@@ -498,7 +527,7 @@ final class ProductCsv
         // ---- enums & flags ----
         if ($has('product_type')) {
             $t = strtolower($r['product_type']);
-            if (in_array($t, Product::TYPES, true)) {
+            if (($t = ProductType::normalize($t)) !== null) {
                 $data['product_type'] = $t;
             } else {
                 // not a type (e.g. the product name): work it out from the category / prescription flag
@@ -521,7 +550,7 @@ final class ProductCsv
                 $data['status'] = $s;
             }
         }
-        foreach (['requires_prescription', 'is_featured'] as $k) {
+        foreach (['requires_prescription', 'cod_available', 'is_featured'] as $k) {
             if ($has($k)) {
                 $b = self::bool($r[$k]);
                 $b === null ? $this->err($line, $k, __('import_bool')) : $data[$k] = $b;
@@ -615,7 +644,7 @@ final class ProductCsv
         }
 
         // ---- cross-field rules on the merged (current + changes) product ----
-        $m = array_merge($current ?? ['product_type' => 'general', 'min_order_qty' => 1], $data);
+        $m = array_merge($current ?? ['product_type' => self::guessType($r), 'min_order_qty' => 1], $data);
         // No sale price given: a new product sells at MRP; an existing product that had no sale
         // (price == old MRP) keeps selling at MRP when MRP changes.
         if (isset($data['mrp']) && !$has('sale_price')
@@ -630,14 +659,17 @@ final class ProductCsv
                 $this->err($line, 'sale_price', __('sale_gt_price'));
             }
         }
-        if (($m['product_type'] ?? '') === 'medicine' && trim((string) ($m['generic_name'] ?? '')) === '') {
-            $this->err($line, 'generic_name', __('generic_required'));
+        // required fields of the product type that live in products columns (e.g. generic name for medicine)
+        foreach (ProductType::fields((string) ($m['product_type'] ?? '')) as $tf) {
+            if ((int) $tf['is_required'] && $tf['column_name'] && $tf['kind'] !== 'rx' && trim((string) ($m[$tf['column_name']] ?? '')) === '') {
+                $this->err($line, $tf['column_name'], $tf['column_name'] === 'generic_name' ? __('generic_required') : __('v_required'));
+            }
         }
         if (!empty($m['max_order_qty']) && (int) $m['max_order_qty'] < (int) ($m['min_order_qty'] ?? 1)) {
             $this->err($line, 'max_order_qty', __('max_lt_min'));
         }
         if ($mode === 'create') {
-            $data += ['status' => 'draft', 'unit' => 'pcs', 'product_type' => 'general'];
+            $data += ['status' => 'draft', 'unit' => 'pcs', 'product_type' => $m['product_type']];
         }
 
         $images = [];

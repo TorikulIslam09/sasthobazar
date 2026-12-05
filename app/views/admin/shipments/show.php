@@ -54,6 +54,11 @@ $track = Shipment::trackingUrl($sh);
                 <?php endforeach; ?>
             </ul>
         </div>
+        <?php if (!empty($sh['api_response']) && $sh['api_response'] !== 'null'): $apiResp = json_decode((string) $sh['api_response'], true); ?>
+            <details class="card border-0 shadow-sm mt-3"><summary class="card-header bg-white fw-semibold"><?= e(__('sh_api_response', ['courier' => $sh['courier_name'] ?? ''])) ?></summary>
+                <pre class="small mb-0 p-3 bg-light" style="white-space:pre-wrap;max-height:320px;overflow:auto"><?= e(is_array($apiResp) ? (string) json_encode($apiResp, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : (string) $sh['api_response']) ?></pre>
+            </details>
+        <?php endif; ?>
     </div>
 
     <div class="col-lg-5">

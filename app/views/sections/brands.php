@@ -1,9 +1,3 @@
-<?php /** Vars: $d (brands) */ ?>
-<div class="sb-brand-grid">
-    <?php foreach ($d as $b): ?>
-        <a href="<?= e(url('brand/' . rawurlencode($b['slug']))) ?>" class="sb-brand">
-            <?php if ($b['logo']): ?><img src="<?= e(url($b['logo'])) ?>" alt="" loading="lazy"><?php else: ?><span class="sb-brand-initial"><?= e(mb_substr(Brand::label($b), 0, 1)) ?></span><?php endif; ?>
-            <span><?= e(Brand::label($b)) ?></span>
-        </a>
-    <?php endforeach; ?>
-</div>
+<?php /** Vars: $d (brands with product counts) */ ?>
+<?= View::partial('shop/_brand_grid', ['brands' => $d]) ?>
+<div class="text-center mt-3"><a href="<?= e(url('brands')) ?>" class="btn btn-outline-primary btn-sm rounded-pill px-3"><?= e(__('all_brands')) ?> <i class="bi bi-arrow-right"></i></a></div>

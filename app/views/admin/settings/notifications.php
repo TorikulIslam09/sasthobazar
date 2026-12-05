@@ -1,4 +1,4 @@
-<?php /** Notification events. Vars: $matrix, $smsOn, $mailOn */ $ro = !can('settings.edit'); ?>
+<?php /** Notification events. Vars: $matrix, $smsOn, $mailOn, $adminEmails */ $ro = !can('settings.edit'); ?>
 <?= View::partial('admin/settings/_nav', ['active' => 'notifications']) ?>
 <div class="row g-3">
     <div class="col-lg-8">
@@ -19,6 +19,11 @@
                     <?php endforeach; ?>
                     </tbody>
                 </table>
+            </div>
+            <div class="card-body border-top">
+                <label class="form-label fw-semibold" for="admin_notify_emails"><?= e(__('admin_notify_label')) ?></label>
+                <input class="form-control" id="admin_notify_emails" name="admin_notify_emails" maxlength="500" value="<?= e($adminEmails) ?>" placeholder="you@gmail.com">
+                <div class="form-text"><?= e(__('admin_notify_help')) ?></div>
             </div>
             <?php if (!$ro): ?><div class="card-footer bg-white"><button class="btn btn-brand"><i class="bi bi-check2"></i> <?= e(__('save')) ?></button></div><?php endif; ?>
             </fieldset>

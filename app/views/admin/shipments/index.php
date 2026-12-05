@@ -52,7 +52,7 @@ $tabCount = static fn(string $t) => $t === 'open'
                 <?php endforeach; endif; ?>
             </select>
             <button class="btn btn-sm btn-outline-primary" data-bulk-submit disabled><?= e(__('apply')) ?></button>
-            <span class="ms-auto small text-muted"><?= e(__('showing')) ?> <?= e(num($pager->from())) ?>–<?= e(num($pager->to())) ?> / <?= e(num($pager->total)) ?></span>
+            <span class="ms-auto small text-muted"><?= e(__('showing', ['from' => num($pager->from()), 'to' => num($pager->to()), 'total' => num($pager->total)])) ?></span>
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0 small">

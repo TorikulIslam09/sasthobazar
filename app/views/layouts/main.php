@@ -34,16 +34,39 @@ $secKey = Section::currentPageKey(); // page builder sections (Admin → Page Bu
 <!doctype html>
 <html lang="<?= e(lang()) ?>">
 <head>
-<?= View::partial('partials/head', ['title' => $title ?? '', 'metaDescription' => $metaDescription ?? '']) ?>
+<?= View::partial('partials/head', ['title' => $title ?? '', 'fullTitle' => $fullTitle ?? '', 'metaDescription' => $metaDescription ?? '', 'robots' => $robots ?? '']) ?>
+<?php
+// address of this page without tracking / filter junk + share preview (Facebook, WhatsApp, Messenger)
+$canonical = Helpers::absoluteUrl(strtok((string) ($_SERVER['REQUEST_URI'] ?? '/'), '?') ?: '/');
+$ogImage = (string) ($metaImage ?? '') ?: (string) setting('og_image', '') ?: $siteLogo;
+$ogTitle = ($fullTitle ?? '') !== '' ? $fullTitle : (($title ?? '') !== '' ? $title . ' | ' . $siteName : $siteName);
+$ogDesc = mb_substr(trim((string) (($metaDescription ?? '') ?: setting('meta_description', ''))), 0, 300);
+?>
+<link rel="canonical" href="<?= e($canonical) ?>">
+<meta property="og:site_name" content="<?= e($siteName) ?>">
+<meta property="og:type" content="<?= !empty($metaImage) ? 'product' : 'website' ?>">
+<meta property="og:title" content="<?= e($ogTitle) ?>">
+<?php if ($ogDesc !== ''): ?><meta property="og:description" content="<?= e($ogDesc) ?>"><?php endif; ?>
+<meta property="og:url" content="<?= e($canonical) ?>">
+<?php if ($ogImage !== '' && !str_ends_with(strtolower($ogImage), '.svg')): ?><meta property="og:image" content="<?= e(Helpers::absoluteUrl(url($ogImage))) ?>"><meta name="twitter:card" content="summary_large_image"><?php endif; ?>
 <link href="<?= e(asset('assets/css/shop.css')) ?>" rel="stylesheet">
 <?php if ($themeCss !== ''): ?><style><?= $themeCss /* built only from validated #rrggbb values */ ?></style><?php endif; ?>
+<?= SiteCode::head() /* verification, Tag Manager, Analytics, Pixel, custom CSS + head code (Settings → SEO, tracking & code) */ ?>
 </head>
-<body class="shop-body lang-<?= e(lang()) ?>"
+<body class="shop-body lang-<?= e(lang()) ?><?= PageLayout::mode() !== '' ? ' pb-mode-' . PageLayout::mode() : '' ?>"
       data-login-url="<?= e(url('login')) ?>"
       data-wish-url="<?= e(url('wishlist/toggle')) ?>"
       data-cart-url="<?= e(url('cart/add')) ?>"
       data-lang="<?= e(lang()) ?>">
+<?= View::partial('partials/view_as_bar') ?>
+<?= SiteCode::bodyStart() ?>
 
+<?php if (PageLayout::mode() === 'preview'): /* admin previewing the page builder draft */ ?>
+<div class="lp-banner"><i class="bi bi-eye"></i> <?= e(__('pbe_preview_banner')) ?> <a class="text-white fw-semibold ms-2" href="<?= e(url('admin/builder/edit?page=' . rawurlencode((string) $secKey))) ?>"><?= e(__('pbe_back_to_editor')) ?></a></div>
+<?php endif; ?>
+<?php if (!empty($livePreview) || LivePreview::section()): /* admin live preview of unsaved changes */ ?>
+<div class="lp-banner"><i class="bi bi-eye"></i> <?= e(__('lp_banner')) ?></div>
+<?php endif; ?>
 <?php if ($on('announce_enabled')): ?>
 <div class="sb-announce">
     <div class="container d-flex justify-content-between align-items-center gap-2">
@@ -64,7 +87,7 @@ $secKey = Section::currentPageKey(); // page builder sections (Admin → Page Bu
 <header class="sb-header">
     <div class="container">
         <div class="sb-head-row">
-            <button class="sb-icon-btn d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sbCatMenu" aria-controls="sbCatMenu" aria-label="<?= e(__('categories')) ?>">
+            <button class="sb-icon-btn sb-burger d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sbCatMenu" data-sb-tab="menu" aria-controls="sbCatMenu" aria-label="<?= e(__('menu')) ?>">
                 <i class="bi bi-list"></i>
             </button>
             <a href="<?= e(url('/')) ?>" class="sb-logo">
@@ -134,29 +157,17 @@ $secKey = Section::currentPageKey(); // page builder sections (Admin → Page Bu
     </div>
 </header>
 
-<!-- Category menu (phones) -->
-<div class="offcanvas offcanvas-start" tabindex="-1" id="sbCatMenu" aria-labelledby="sbCatMenuLabel">
-    <div class="offcanvas-header border-bottom">
-        <h2 class="offcanvas-title h6 mb-0" id="sbCatMenuLabel"><i class="bi bi-grid"></i> <?= e(__('categories')) ?></h2>
-        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
-    </div>
-    <div class="offcanvas-body p-2">
-        <?php foreach (Menu::items('mobile') as $m): ?>
-            <?= $menuLink($m, 'sb-menu-link', '<i class="bi ' . e($m['icon'] ?: 'bi-link-45deg') . '"></i> ' . e(Menu::label($m))) ?>
-        <?php endforeach; ?>
-        <?php if (Menu::items('mobile')): ?><hr class="my-2"><?php endif; ?>
-        <?php foreach ($navCats as $c): ?>
-            <a class="sb-menu-link" href="<?= e(url('category/' . rawurlencode($c['slug']))) ?>"><i class="bi <?= e($c['icon'] ?: 'bi-grid') ?>"></i> <?= e(Category::label($c)) ?></a>
-        <?php endforeach; ?>
-    </div>
-</div>
+<!-- Drawer menu (phones / tablets): ☰ opens "Menu", the bottom bar's "Categories" opens "Categories" -->
+<?= View::partial('partials/mobile_menu', compact('user', 'isCustomer', 'siteName', 'siteLogo', 'footerPages', 'menuLink', 'current')) ?>
 
-<main class="container sb-main">
+<main class="container sb-main<?= $secKey ? ' sb-page-' . e(preg_replace('/[^a-z0-9-]+/', '-', $secKey)) : '' ?>">
     <?= View::partial('partials/flash') ?>
     <?= Section::render($secKey, 'top') ?>
     <?= $content ?>
     <?= Section::render($secKey, 'bottom') ?>
 </main>
+<?= View::partial('partials/pb_preview') ?>
+<?= View::partial('partials/pb_editbar', ['secKey' => $secKey]) ?>
 
 <footer class="sb-footer">
     <?php if ($on('footer_track_enabled')): ?>
@@ -221,6 +232,7 @@ $secKey = Section::currentPageKey(); // page builder sections (Admin → Page Bu
                         <li><a href="<?= e(url('login')) ?>"><?= e(__('login')) ?></a></li>
                         <li><a href="<?= e(url('register')) ?>"><?= e(__('register')) ?></a></li>
                     <?php endif; ?>
+                    <?php if (!Auth::check() && setting('vendor_registration_enabled', true)): ?><li><a href="<?= e(url('vendor-panel/register')) ?>"><?= e(__('vendor_register')) ?></a></li><?php endif; ?>
                     <li><a href="<?= e(url('vendor-panel/login')) ?>"><?= e(__('vendor_login')) ?></a></li>
                 </ul>
             </div>
@@ -246,7 +258,7 @@ $secKey = Section::currentPageKey(); // page builder sections (Admin → Page Bu
 <!-- Bottom navigation (phones) -->
 <nav class="sb-bottom-nav d-lg-none" aria-label="<?= e(__('menu')) ?>">
     <a href="<?= e(url('/')) ?>" class="<?= $isActive('') ? 'active' : '' ?>"><i class="bi bi-house"></i><span><?= e(__('home')) ?></span></a>
-    <a href="#" data-bs-toggle="offcanvas" data-bs-target="#sbCatMenu" role="button"><i class="bi bi-grid"></i><span><?= e(__('categories')) ?></span></a>
+    <a href="#" data-bs-toggle="offcanvas" data-bs-target="#sbCatMenu" data-sb-tab="cats" role="button"><i class="bi bi-grid"></i><span><?= e(__('categories')) ?></span></a>
     <a href="<?= e(url('cart')) ?>" class="<?= $isActive('cart') || $isActive('checkout') ? 'active' : '' ?>">
         <i class="bi bi-cart3"></i><span><?= e(__('cart')) ?></span>
         <b class="sb-count" data-cart-count <?= $cartCount ? '' : 'hidden' ?>><?= e(num($cartCount)) ?></b>
@@ -286,8 +298,12 @@ if ($popup): $pHref = Banner::href($popup['link_url']); ?>
     </div>
 <?php endif; ?>
 
+<?= View::partial('partials/ai_chat_widget') /* AI shop assistant bubble (Settings → AI Chat) */ ?>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="<?= e(asset('assets/js/dialog.js')) ?>"></script>
 <script src="<?= e(asset('assets/js/app.js')) ?>"></script>
 <script src="<?= e(asset('assets/js/shop.js')) ?>"></script>
+<?= $trackEvent ?? '' /* shop event for Pixel / GA4 (product view, checkout, purchase) */ ?>
+<?= SiteCode::footer() ?>
 </body>
 </html>

@@ -22,6 +22,8 @@ class HomeController extends Controller
 
         $this->view('shop/home', [
             'title'         => '',
+            'fullTitle'     => Seo::forStatic('home')[0], // the home page title is the whole <title>
+            'metaDescription' => Seo::forStatic('home')[1],
             'banners'       => Storefront::banners('home_slider'),
             'midBanners'    => Storefront::banners('home_middle', 3),
             'bottomBanners' => Storefront::banners('home_bottom', 3),

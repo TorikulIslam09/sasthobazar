@@ -24,8 +24,6 @@ final class Router
     private array $routes = [];
     private string $prefix;
     private array $groupStack = [];
-    /** @var callable|null */
-    private $notFound = null;
 
     public function __construct(string $prefix = '')
     {
@@ -54,11 +52,6 @@ final class Router
         $this->groupStack[] = $opts;
         $fn($this);
         array_pop($this->groupStack);
-    }
-
-    public function setNotFound(callable $fn): void
-    {
-        $this->notFound = $fn;
     }
 
     private function add(string $method, string $path, callable|string $handler, array $opts): self
@@ -162,10 +155,6 @@ final class Router
     public function abort(int $code): void
     {
         http_response_code($code);
-        if ($code === 404 && $this->notFound) {
-            ($this->notFound)();
-            exit;
-        }
         $view = in_array($code, [403, 404], true) ? 'errors/' . $code : 'errors/404';
         View::render($view, ['title' => (string) $code], 'blank');
         exit;

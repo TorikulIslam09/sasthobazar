@@ -8,3 +8,6 @@ Disallow: /checkout
 Disallow: /api/
 Disallow: /webhooks/
 Disallow: /*?*sort=
+
+# Search engines: list of every public page
+Sitemap: https://sasthobazar.com/sitemap.xml

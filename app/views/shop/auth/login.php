@@ -23,7 +23,7 @@ $gEmail = old('email', ($guestValue['type'] ?? '') === 'email' ? (string) $guest
         <?php if ($guestOn): ?>
         <!-- Guest checkout -->
         <div data-auth-panel="guest" <?= $tab === 'guest' ? '' : 'hidden' ?>>
-            <h1 class="h5 mb-1"><?= e(__('guest_title')) ?></h1>
+            <h2 class="h5 mb-1"><?= e(__('guest_title')) ?></h2>
             <p class="text-muted small mb-3"><?= e(__('guest_subtitle')) ?></p>
             <?php if (!$cartCount): ?>
                 <div class="alert alert-warning small py-2"><i class="bi bi-cart3"></i> <?= e(__('guest_cart_empty')) ?> <a href="<?= e(url('products')) ?>"><?= e(__('shop_now')) ?></a></div>

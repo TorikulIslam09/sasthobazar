@@ -216,15 +216,54 @@ final class Messenger
     }
 
     /** Branded HTML wrapper for emails. */
+    /**
+     * Branded HTML wrapper for every email: logo + hotline header, coloured top line, the message card,
+     * a "need help?" bar (call / WhatsApp / website) and a footer. Tables + inline styles only (Gmail, Outlook, phones).
+     */
     public static function layout(string $subject, string $body): string
     {
-        $name = htmlspecialchars(__('app_name'), ENT_QUOTES, 'UTF-8');
+        $esc = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        $name = __('app_name');
+        $brand = EmailBlocks::brand();
+        $home = Helpers::absoluteUrl(url('/'));
         $logo = (string) setting('site_logo', '');
-        $logoHtml = $logo !== '' ? '<img src="' . htmlspecialchars(Helpers::absoluteUrl($logo), ENT_QUOTES, 'UTF-8') . '" alt="' . $name . '" style="max-height:40px">' : '<strong style="font-size:20px;color:#0e7673">' . $name . '</strong>';
-        return '<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>'
-            . '<body style="margin:0;background:#f2f5f5;font-family:Arial,sans-serif;color:#1f2a2a">'
-            . '<div style="max-width:560px;margin:0 auto;padding:24px"><div style="padding-bottom:16px">' . $logoHtml . '</div>'
-            . '<div style="background:#fff;border-radius:10px;padding:20px"><h2 style="font-size:18px;margin:0 0 12px">' . htmlspecialchars($subject, ENT_QUOTES, 'UTF-8') . '</h2>'
-            . $body . '</div><p style="font-size:12px;color:#6b7a7a;text-align:center">' . $name . ' · ' . htmlspecialchars((string) setting('contact_phone', ''), ENT_QUOTES, 'UTF-8') . '</p></div></body></html>';
+        // an uploaded PNG / JPG logo; otherwise the heart mark (same as the website header) + the shop name
+        $logoHtml = $logo !== '' && preg_match('/\.(png|jpe?g|gif|webp)$/i', $logo)
+            ? '<img src="' . $esc(Helpers::absoluteUrl($logo)) . '" alt="' . $esc($name) . '" style="display:block;max-height:44px;max-width:220px;border:0">'
+            : '<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:10px"><img src="' . $esc(Helpers::absoluteUrl('assets/img/email-mark.png')) . '" width="40" height="40" alt="" style="display:block;border:0;border-radius:10px"></td>'
+                . '<td style="font-size:22px;font-weight:bold;color:' . $brand . ';white-space:nowrap">' . $esc($name) . '</td></tr></table>';
+        $phone = trim((string) setting('contact_phone', ''));
+        $wa = preg_replace('/\D/', '', bn_to_en_digits((string) setting('whatsapp_number', ''))) ?? '';
+        $wa = str_starts_with($wa, '01') ? '88' . $wa : $wa;
+        $mail = trim((string) setting('contact_email', ''));
+        $help = [];
+        if ($phone !== '') {
+            $help[] = '<a href="tel:' . $esc($phone) . '" style="display:inline-block;margin:3px;padding:8px 14px;border-radius:20px;background:#fff;color:' . $brand . ';text-decoration:none;font-weight:bold;font-size:13px;border:1px solid #d5e3e3">📞 ' . $esc($phone) . '</a>';
+        }
+        if ($wa !== '') {
+            $help[] = '<a href="https://wa.me/' . $esc($wa) . '" style="display:inline-block;margin:3px;padding:8px 14px;border-radius:20px;background:#fff;color:#1a8a4a;text-decoration:none;font-weight:bold;font-size:13px;border:1px solid #d5e3e3">💬 WhatsApp</a>';
+        }
+        $help[] = '<a href="' . $esc($home) . '" style="display:inline-block;margin:3px;padding:8px 14px;border-radius:20px;background:#fff;color:' . $brand . ';text-decoration:none;font-weight:bold;font-size:13px;border:1px solid #d5e3e3">🌐 ' . $esc(__('em_visit_shop')) . '</a>';
+        $font = "'Hind Siliguri','Noto Sans Bengali',Segoe UI,Arial,sans-serif";
+        return '<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . $esc($subject) . '</title></head>'
+            . '<body style="margin:0;padding:0;background:#eef3f3;font-family:' . $font . ';color:#1f2a2a">'
+            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef3f3"><tr><td align="center" style="padding:24px 12px">'
+            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;border-collapse:separate">'
+            // header
+            . '<tr><td style="background:#fff;border-radius:14px 14px 0 0;padding:18px 22px;border-bottom:4px solid ' . $brand . '">'
+            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><a href="' . $esc($home) . '" style="text-decoration:none">' . $logoHtml . '</a></td>'
+            . ($phone !== '' ? '<td align="right" style="font-size:12px;color:#6b7a7a;white-space:nowrap">' . $esc(__('hotline')) . '<br><a href="tel:' . $esc($phone) . '" style="font-size:15px;font-weight:bold;color:' . $brand . ';text-decoration:none">📞 ' . $esc($phone) . '</a></td>' : '')
+            . '</tr></table></td></tr>'
+            // message
+            . '<tr><td style="background:#fff;padding:22px 22px 18px;border-radius:0 0 14px 14px">'
+            . '<h1 style="font-size:20px;line-height:1.35;margin:0 0 14px;color:#1f2a2a">' . $esc($subject) . '</h1>'
+            . $body . '</td></tr>'
+            // need help?
+            . '<tr><td style="padding:18px 10px 6px;text-align:center;font-size:13px;color:#4f6262">' . $esc(__('em_need_help')) . '<br>' . implode('', $help) . '</td></tr>'
+            // footer
+            . '<tr><td style="padding:8px 10px 0;text-align:center;font-size:12px;color:#8a9a9a;line-height:1.6">'
+            . $esc($name) . ($mail !== '' ? ' · <a href="mailto:' . $esc($mail) . '" style="color:#8a9a9a">' . $esc($mail) . '</a>' : '') . '<br>'
+            . $esc(__('em_auto_note')) . ' © ' . date('Y') . ' ' . $esc($name)
+            . '</td></tr></table></td></tr></table></body></html>';
     }
 }

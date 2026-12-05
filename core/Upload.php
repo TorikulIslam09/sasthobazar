@@ -66,6 +66,17 @@ final class Upload
     }
 
     /** @return string|null translated error message, or null when the image is acceptable */
+    /**
+     * Does a file contain a script (an image / PDF with PHP or JavaScript hidden inside)?
+     * Only full markers count: "<?php" + space and "<script". The short "<?=" is NOT checked - 3 bytes turn up
+     * by chance in the compressed data of big photos (a 4.5 MB banner was refused for that). Uploads are safe
+     * anyway: PHP is switched off in public/uploads and files get the extension of their real type.
+     */
+    public static function hasScript(string $raw): bool
+    {
+        return (bool) preg_match('/<\?php[\s\/]|<script[\s>\/]/i', $raw);
+    }
+
     public static function validateImage(array $f, ?int $maxBytes = null): ?string
     {
         $maxBytes ??= self::maxBytes();
@@ -95,7 +106,7 @@ final class Upload
         }
         // Reject polyglot files (valid image header + embedded script)
         $raw = (string) file_get_contents($f['tmp_name']);
-        if (preg_match('/<\?(php|=)|<script/i', $raw)) {
+        if (Upload::hasScript($raw)) {
             return __('upload_bad_type', ['name' => $name]);
         }
         return null;
@@ -124,6 +135,57 @@ final class Upload
         if (!move_uploaded_file($f['tmp_name'], $abs . '/' . $file)) {
             throw new RuntimeException('Cannot store uploaded file');
         }
+        @chmod($abs . '/' . $file, 0644);
+        return $rel . '/' . $file;
+    }
+
+    /** Profile photos: phone camera photos are accepted (up to 10 MB) and stored small. */
+    public const AVATAR_MAX_BYTES = 10 * 1024 * 1024;
+    public const AVATAR_SIZE = 400;
+
+    /**
+     * Store a validated profile photo as a 400 x 400 JPEG (centre square, turned upright from the camera's EXIF).
+     * Falls back to storing the file as it is when GD cannot read it.
+     */
+    public static function storeAvatar(array $f): string
+    {
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']) ?: '';
+        $src = match ($mime) {
+            'image/jpeg' => @imagecreatefromjpeg($f['tmp_name']),
+            'image/png'  => @imagecreatefrompng($f['tmp_name']),
+            'image/webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($f['tmp_name']) : false,
+            'image/gif'  => @imagecreatefromgif($f['tmp_name']),
+            default      => false,
+        };
+        if (!$src) {
+            return self::storeImage($f, 'avatars');
+        }
+        if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
+            $o = (int) (@exif_read_data($f['tmp_name'])['Orientation'] ?? 1);
+            $turn = [3 => 180, 6 => -90, 8 => 90][$o] ?? 0;
+            if ($turn && ($r = imagerotate($src, $turn, 0))) {
+                imagedestroy($src);
+                $src = $r;
+            }
+        }
+        $w = imagesx($src);
+        $h = imagesy($src);
+        $side = min($w, $h);
+        $size = min(self::AVATAR_SIZE, $side);
+        $dst = imagecreatetruecolor($size, $size);
+        imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255)); // transparent PNG -> white
+        imagecopyresampled($dst, $src, 0, 0, intdiv($w - $side, 2), intdiv($h - $side, 2), $size, $size, $side, $side);
+        imagedestroy($src);
+        $rel = 'uploads/avatars/' . date('Y') . '/' . date('m');
+        $abs = ROOT_PATH . '/public/' . $rel;
+        if (!is_dir($abs) && !mkdir($abs, 0775, true) && !is_dir($abs)) {
+            throw new RuntimeException('Cannot create upload directory');
+        }
+        $file = bin2hex(random_bytes(16)) . '.jpg';
+        if (!imagejpeg($dst, $abs . '/' . $file, 86)) {
+            throw new RuntimeException('Cannot store uploaded file');
+        }
+        imagedestroy($dst);
         @chmod($abs . '/' . $file, 0644);
         return $rel . '/' . $file;
     }
@@ -166,7 +228,7 @@ final class Upload
         if ($info[0] > self::MAX_DIMENSION || $info[1] > self::MAX_DIMENSION) {
             return __('upload_too_big_dim', ['name' => $name, 'px' => self::MAX_DIMENSION]);
         }
-        if (preg_match('/<\?(php|=)|<script/i', (string) file_get_contents($path))) {
+        if (Upload::hasScript((string) file_get_contents($path))) {
             return __('upload_bad_type', ['name' => $name]);
         }
         return null;

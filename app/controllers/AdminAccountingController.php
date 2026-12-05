@@ -38,7 +38,7 @@ class AdminAccountingController extends Controller
             ],
             'recent' => $db->fetchAll(
                 'SELECT e.*, c.name_en, c.name_bn FROM account_entries e JOIN account_categories c ON c.id = e.category_id
-                  WHERE e.deleted_at IS NULL ORDER BY e.entry_date DESC, e.id DESC LIMIT 8'
+                  WHERE e.deleted_at IS NULL AND e.status = "approved" ORDER BY e.entry_date DESC, e.id DESC LIMIT 8'
             ),
         ], 'admin');
     }
@@ -98,14 +98,26 @@ class AdminAccountingController extends Controller
     public function createEntry(): void
     {
         $type = Helpers::str('type') === 'income' ? 'income' : 'expense';
+        if ($type === 'expense') {
+            redirect('admin/finance/expenses/create'); // expenses go through Business finance (approval, receipt, account)
+        }
         $this->entryForm(null, ['type' => $type, 'entry_date' => date('Y-m-d'), 'payment_method' => 'cash']);
     }
 
     public function editEntry(string $id): void
     {
         $e = $this->entry((int) $id);
+        $this->expenseElsewhere($e);
         $e['amount'] = (string) ((float) $e['amount'] + 0);
         $this->entryForm($e, $e);
+    }
+
+    /** Expense entries are managed in Business finance → Expenses (approval, reversal instead of delete). */
+    private function expenseElsewhere(array $e): void
+    {
+        if ($e['type'] === 'expense') {
+            redirect('admin/finance/expenses/' . (int) $e['id']);
+        }
     }
 
     private function entry(int $id): array
@@ -133,6 +145,9 @@ class AdminAccountingController extends Controller
 
     public function storeEntry(): void
     {
+        if (($_POST['type'] ?? '') !== 'income') {
+            redirect('admin/finance/expenses/create');
+        }
         $data = $this->validatedEntry(null, 'admin/accounting/entries/create');
         $data['entry_no'] = $this->newEntryNo($data['type']);
         $data['created_by'] = Auth::id();
@@ -145,6 +160,7 @@ class AdminAccountingController extends Controller
     public function updateEntry(string $id): void
     {
         $e = $this->entry((int) $id);
+        $this->expenseElsewhere($e);
         $data = $this->validatedEntry($e, 'admin/accounting/entries/' . (int) $id . '/edit');
         $data['updated_by'] = Auth::id();
         $this->db->update('account_entries', $data, 'id = :id', ['id' => (int) $id]);
@@ -156,6 +172,7 @@ class AdminAccountingController extends Controller
     public function deleteEntry(string $id): void
     {
         $e = $this->entry((int) $id);
+        $this->expenseElsewhere($e);
         $this->db->update('account_entries', ['deleted_at' => date('Y-m-d H:i:s'), 'updated_by' => Auth::id()], 'id = :id', ['id' => (int) $id]);
         Audit::log('accounting.entry_delete', 'account_entries', (int) $id, $e, null);
         flash('success', __('acc_entry_deleted'));
@@ -319,8 +336,9 @@ class AdminAccountingController extends Controller
         ];
         $old = [];
         foreach ($values as $k => $v) {
-            $cur = $this->db->fetchColumn('SELECT `value` FROM settings WHERE `key` = :k', ['k' => $k]);
-            if ($cur === false) {
+            $row = $this->db->fetch('SELECT `value` FROM settings WHERE `key` = :k', ['k' => $k]);
+            $cur = $row['value'] ?? null;
+            if ($row === null) { // not saved before: create it (fetchColumn() cannot tell "missing" from NULL)
                 $this->db->insert('settings', ['group' => 'tax', 'key' => $k, 'value' => $v, 'type' => in_array($k, ['vat_enabled', 'vat_inclusive'], true) ? 'bool' : 'string', 'label' => $k, 'is_public' => 0]);
             } elseif ((string) $cur !== $v) {
                 $this->db->update('settings', ['value' => $v], '`key` = :k', ['k' => $k]);

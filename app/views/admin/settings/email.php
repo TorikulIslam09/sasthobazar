@@ -6,6 +6,7 @@ $val = static fn(string $f) => (string) ($input[$f] ?? '');
 $ro = !can('settings.edit');
 ?>
 <?= View::partial('admin/settings/_nav', ['active' => 'email']) ?>
+<?= View::partial('admin/settings/_integrations_lock') ?>
 <div class="row g-3">
     <div class="col-lg-7">
         <form method="post" action="<?= e(url('admin/settings/email')) ?>" class="card border-0 shadow-sm" novalidate>

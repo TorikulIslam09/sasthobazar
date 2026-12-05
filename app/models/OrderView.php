@@ -22,6 +22,27 @@ final class OrderView
         'partially_refunded' => 'secondary', 'failed' => 'danger',
     ];
     public const PER_PAGE = 25;
+    /** Main tabs of the order list: group => statuses (the detailed statuses show as sub-tabs). */
+    public const GROUPS = [
+        'new'        => ['pending', 'prescription_review'],
+        'processing' => ['confirmed', 'processing', 'packed'],
+        'shipping'   => ['shipped', 'out_for_delivery'],
+        'completed'  => ['delivered'],
+        'closed'     => ['cancelled', 'returned', 'failed'],
+    ];
+    /** Order statuses from which "Send to courier" works (a new order is confirmed first). */
+    public const COURIER_READY = ['pending', 'confirmed', 'processing', 'packed'];
+
+    /** Group (main tab) of a status. */
+    public static function groupOf(string $status): string
+    {
+        foreach (self::GROUPS as $g => $list) {
+            if (in_array($status, $list, true)) {
+                return $g;
+            }
+        }
+        return '';
+    }
 
     private static function db(): Database
     {
@@ -82,6 +103,13 @@ final class OrderView
         if (($f['status'] ?? '') !== '' && in_array($f['status'], Order::STATUSES, true)) {
             $w[] = 'o.status = :st';
             $p['st'] = $f['status'];
+        } elseif (isset(self::GROUPS[$f['group'] ?? ''])) { // main tab: New / Processing / On delivery / Completed / Cancelled
+            $in = [];
+            foreach (self::GROUPS[$f['group']] as $i => $s) {
+                $in[] = ':g' . $i;
+                $p['g' . $i] = $s;
+            }
+            $w[] = 'o.status IN (' . implode(',', $in) . ')';
         }
         if (($f['q'] ?? '') !== '') {
             $q = '%' . addcslashes($f['q'], '%_\\') . '%';
@@ -130,7 +158,11 @@ final class OrderView
             "SELECT o.*, d.name_en AS district_en, d.name_bn AS district_bn,
                     (SELECT COALESCE(SUM(quantity), 0) FROM order_items WHERE order_id = o.id) AS items,
                     (SELECT COUNT(*) FROM refunds rf WHERE rf.order_id = o.id AND rf.status = 'requested') AS open_returns,
-                    (SELECT COUNT(*) FROM payments py WHERE py.order_id = o.id AND py.status = 'pending' AND py.gateway IS NOT NULL) AS unverified
+                    (SELECT COUNT(*) FROM payments py WHERE py.order_id = o.id AND py.status = 'pending' AND py.gateway IS NOT NULL) AS unverified,
+                    (SELECT COUNT(*) FROM shipments sh WHERE sh.order_id = o.id AND sh.status IN ('pending','cancelled') AND sh.delivery_option <> 'pickup') AS ship_waiting,
+                    (SELECT GROUP_CONCAT(CONCAT(c.name, ' · ', sh.tracking_no) ORDER BY sh.id SEPARATOR ', ')
+                       FROM shipments sh JOIN couriers c ON c.id = sh.courier_id
+                      WHERE sh.order_id = o.id AND sh.tracking_no IS NOT NULL AND sh.status <> 'cancelled') AS ship_tracking
                FROM orders o LEFT JOIN locations d ON d.id = o.district_id
               WHERE {$w} ORDER BY o.id DESC LIMIT {$limit} OFFSET {$offset}",
             $p
@@ -141,6 +173,7 @@ final class OrderView
     public static function statusCounts(array $f): array
     {
         $f['status'] = '';
+        $f['group'] = '';
         [$w, $p] = self::filterSql($f);
         $rows = self::db()->fetchAll("SELECT o.status, COUNT(*) AS n FROM orders o WHERE {$w} GROUP BY o.status", $p);
         return array_column($rows, 'n', 'status');

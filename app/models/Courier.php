@@ -24,7 +24,17 @@ final class Courier
 
     public static function all(bool $activeOnly = false): array
     {
-        return self::db()->fetchAll('SELECT * FROM couriers' . ($activeOnly ? ' WHERE is_active = 1' : '') . " ORDER BY code = 'self' DESC, name");
+        // the default courier first, then own delivery, then A–Z
+        return self::db()->fetchAll(
+            'SELECT * FROM couriers' . ($activeOnly ? ' WHERE is_active = 1' : '') . " ORDER BY code = :d DESC, code = 'self' DESC, name",
+            ['d' => self::defaultCode()]
+        );
+    }
+
+    /** Code of the default courier (Admin → Couriers → "Make default"). */
+    public static function defaultCode(): string
+    {
+        return (string) setting('default_courier', 'pathao');
     }
 
     public static function find(int $id): ?array
@@ -43,12 +53,24 @@ final class Courier
         return is_array($cfg) ? $cfg : [];
     }
 
+    /** After a booking: if it was only a test (mock) booking, tell staff plainly that nothing went to the courier, and why. */
+    public static function flashIfMock(string $code, int $mockCount): void
+    {
+        $c = self::findByCode($code);
+        if ($mockCount < 1 || !$c || $code === 'self') {
+            return;
+        }
+        $why = self::adapter($c)->mockReasons();
+        flash('warning', __('mock_booked_warning', ['n' => num($mockCount), 'courier' => $c['name']]) . ($why ? ' ' . implode(' · ', $why) : ''));
+    }
+
     public static function adapter(array $c): CourierBase
     {
         $class = self::ADAPTERS[$c['code']] ?? null;
         if ($class === null) {
             throw new OrderException(__('courier_no_adapter'));
         }
+        $c = Integrations::courier($c); // saved permanent setup when the database has none
         return new $class($c, self::config($c));
     }
 

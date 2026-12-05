@@ -62,6 +62,15 @@ class AdminPageController extends Controller
         $p = $this->page((int) $id);
         $data = $this->validated($p, 'admin/pages/' . (int) $id . '/edit');
         $this->db->update('pages', $data, 'id = :id', ['id' => (int) $id]);
+        if ($data['slug'] !== $p['slug']) { // the page builder layout follows the page's new address
+            try {
+                foreach (['page_layouts', 'page_layout_revisions'] as $t) {
+                    $this->db->query("UPDATE {$t} SET page_key = :n WHERE page_key = :o", ['n' => 'page:' . $data['slug'], 'o' => 'page:' . $p['slug']]);
+                }
+            } catch (Throwable) {
+                // page builder not migrated yet
+            }
+        }
         Audit::log('pages.update', 'pages', (int) $id, ['slug' => $p['slug']], ['slug' => $data['slug']]);
         flash('success', __('page_saved'));
         redirect('admin/pages/' . (int) $id . '/edit');
@@ -75,6 +84,13 @@ class AdminPageController extends Controller
             flash('warning', __('page_core_hidden'));
         } else {
             $this->db->query('DELETE FROM pages WHERE id = :id', ['id' => (int) $id]);
+            try {
+                foreach (['page_layouts', 'page_layout_revisions'] as $t) {
+                    $this->db->query("DELETE FROM {$t} WHERE page_key = :k", ['k' => 'page:' . $p['slug']]);
+                }
+            } catch (Throwable) {
+                // page builder not migrated yet
+            }
             flash('success', __('page_deleted'));
         }
         Audit::log('pages.delete', 'pages', (int) $id, ['slug' => $p['slug']], null);
@@ -94,6 +110,8 @@ class AdminPageController extends Controller
             'slug'             => 'required|max:180',
             'meta_title'       => 'max:255',
             'meta_description' => 'max:500',
+            'meta_title_bn' => 'max:255',
+            'meta_description_bn' => 'max:500',
             'sort_order'       => 'integer',
         ]);
         if (!isset($errors['slug']) && !preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/', $in['slug'])) {
@@ -120,6 +138,8 @@ class AdminPageController extends Controller
             'content_bn'       => Html::clean($in['content_bn'] ?? '') ?: null,
             'meta_title'       => $nul('meta_title'),
             'meta_description' => $nul('meta_description'),
+            'meta_title_bn'       => $nul('meta_title_bn'),
+            'meta_description_bn' => $nul('meta_description_bn'),
             'show_in_footer'   => !empty($in['show_in_footer']) ? 1 : 0,
             'sort_order'       => (int) ($in['sort_order'] ?? 0),
             'is_active'        => !empty($in['is_active']) ? 1 : 0,

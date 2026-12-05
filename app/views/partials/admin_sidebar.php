@@ -13,6 +13,7 @@ foreach ($reg['modules'] as $module => $def) {
     }
     $groups[$def['group']][$module] = $def;
 }
+$badges = AdminNav::badges();
 $isActive = static function (?string $url) use ($current): bool {
     if ($url === null) {
         return false;
@@ -32,19 +33,22 @@ $isActive = static function (?string $url) use ($current): bool {
             </div>
             <?php foreach ($groups as $g => $modules):
                 $groupActive = false;
-                foreach ($modules as $def) { if ($isActive($def['url'])) { $groupActive = true; } } ?>
-                <div class="sidebar-group" data-side-group="<?= e($g) ?>" <?= $groupActive ? 'data-active="1"' : '' ?>>
+                foreach ($modules as $def) { if ($isActive($def['url'])) { $groupActive = true; } }
+                $groupBadge = (bool) array_intersect_key($badges, $modules); ?>
+                <div class="sidebar-group<?= $groupBadge ? ' has-badge' : '' ?>" data-side-group="<?= e($g) ?>" <?= $groupActive ? 'data-active="1"' : '' ?>>
                 <?php if ($g !== 'main'): ?>
                     <button type="button" class="sidebar-heading sidebar-toggle" aria-expanded="true" data-side-toggle>
-                        <span><?= e(tr($reg['groups'][$g][0] ?? $g, $reg['groups'][$g][1] ?? $g)) ?></span><i class="bi bi-chevron-down"></i>
+                        <span><?= e(tr($reg['groups'][$g][0] ?? $g, $reg['groups'][$g][1] ?? $g)) ?></span><span class="side-grp-dot"></span><i class="bi bi-chevron-down"></i>
                     </button>
                 <?php endif; ?>
                 <div class="sidebar-items">
                 <?php foreach ($modules as $module => $def):
                     $label = tr($def['bn'], $def['en']); ?>
                     <?php if ($def['url'] !== null): ?>
-                        <a class="sidebar-link <?= $isActive($def['url']) ? 'active' : '' ?>" href="<?= e(url($def['url'])) ?>" data-side-item="<?= e(mb_strtolower($def['bn'] . ' ' . $def['en'])) ?>">
+                        <a class="sidebar-link <?= $isActive($def['url']) ? 'active' : '' ?>" href="<?= e(url($def['url'])) ?>" title="<?= e($label) ?>" data-side-item="<?= e(mb_strtolower($def['bn'] . ' ' . $def['en'])) ?>">
                             <i class="bi <?= e($def['icon']) ?>"></i><span><?= e($label) ?></span>
+                            <?php [$bn, $bc] = $badges[$module] ?? [0, 'danger']; ?>
+                            <span class="badge rounded-pill side-badge side-badge-<?= e($bc) ?>" data-side-badge="<?= e($module) ?>"<?= $bn ? '' : ' hidden' ?>><?= e($bn > 99 ? '99+' : num($bn)) ?></span>
                         </a>
                     <?php else: ?>
                         <span class="sidebar-link disabled" title="<?= e(__('coming_soon')) ?>" data-side-item="<?= e(mb_strtolower($def['bn'] . ' ' . $def['en'])) ?>">
@@ -57,5 +61,9 @@ $isActive = static function (?string $url) use ($current): bool {
                 </div>
             <?php endforeach; ?>
         </nav>
+        <div class="side-foot">
+            <button type="button" class="side-foot-btn" data-qs-open title="<?= e(__('tb_search')) ?>"><i class="bi bi-search"></i><span><?= e(__('tb_search')) ?></span><kbd>Ctrl K</kbd></button>
+            <a class="side-foot-btn" href="<?= e(url('/')) ?>" target="_blank" rel="noopener" title="<?= e(__('visit_store')) ?>"><i class="bi bi-box-arrow-up-right"></i><span><?= e(__('visit_store')) ?></span></a>
+        </div>
     </div>
 </aside>

@@ -32,7 +32,7 @@ $canMod = can('reviews.moderate');
         <div class="d-flex flex-wrap gap-2 mb-2">
             <button class="btn btn-success btn-sm" name="action" value="approve"><i class="bi bi-check2"></i> <?= e(__('approve_selected')) ?></button>
             <button class="btn btn-outline-warning btn-sm" name="action" value="reject"><i class="bi bi-x"></i> <?= e(__('reject_selected')) ?></button>
-            <?php if (can('reviews.delete')): ?><button class="btn btn-outline-danger btn-sm" name="action" value="delete" onclick="return confirm('<?= e(__('reviews_delete_confirm')) ?>')"><i class="bi bi-trash"></i> <?= e(__('delete_selected')) ?></button><?php endif; ?>
+            <?php if (can('reviews.delete')): ?><button class="btn btn-outline-danger btn-sm" name="action" value="delete" data-confirm-click="<?= e(__('reviews_delete_confirm')) ?>"><i class="bi bi-trash"></i> <?= e(__('delete_selected')) ?></button><?php endif; ?>
         </div>
     <?php endif; ?>
     <div class="card border-0 shadow-sm">

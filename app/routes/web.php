@@ -3,11 +3,17 @@
 /** @var Router $router */
 
 $router->get('/', 'HomeController@index');
+$router->get('/sitemap.xml', 'SitemapController@index'); // for Google / Bing (submit in Search Console)
 
 // Catalog
 $router->get('/products', 'ShopController@index');
+$router->get('/store', 'StoreController@index');
+$router->get('/store/{slug:[a-z0-9-]+}', 'ShopController@section');
+$router->get('/api/shop/sections', 'StoreController@apiSections');
+$router->get('/api/products', 'StoreController@apiProducts');
 $router->get('/offers', 'OfferController@index');
 $router->get('/category/{slug}', 'ShopController@category');
+$router->get('/brands', 'ShopController@brands');
 $router->get('/brand/{slug}', 'ShopController@brand');
 $router->get('/seller/{slug}', 'ShopController@seller');
 $router->get('/product/{slug}', 'ShopController@product');
@@ -20,6 +26,7 @@ $router->post('/login/guest', 'AuthController@guestStart', ['guard' => 'guest'])
 $router->get('/register', 'AuthController@registerForm', ['guard' => 'guest']);
 $router->post('/register', 'AuthController@register', ['guard' => 'guest']);
 $router->post('/logout', 'AuthController@logout');
+$router->post('/view-as/stop', 'AdminViewAsController@stop'); // "Return to admin" bar (any panel)
 
 // Cart (guests too; the cart moves into the account on login)
 $router->get('/cart', 'CartController@index');
@@ -54,6 +61,7 @@ $router->post('/wishlist/toggle', 'WishlistController@toggle', ['guard' => 'cust
 // CMS: pages, FAQ, blog / health tips
 $router->get('/page/{slug:[a-z0-9-]+}', 'PageController@page');
 $router->get('/faq', 'PageController@faq');
+$router->post('/contact', 'ContactController@send');
 $router->get('/blog', 'PageController@blog');
 $router->get('/blog/{slug:[a-z0-9-]+}', 'PageController@post');
 
@@ -92,6 +100,14 @@ $router->group(['guard' => 'customer', 'prefix' => '/account'], function (Router
 
 // Courier status webhooks (server to server: no CSRF, checked by the courier's secret token)
 $router->post('/webhooks/courier/{code:[a-z]+}', 'WebhookController@courier', ['csrf' => false]);
+
+// WhatsApp Cloud API webhook (Meta server to server: no CSRF, every POST is checked by its X-Hub-Signature-256)
+$router->get('/webhooks/whatsapp', 'WhatsAppWebhookController@verify');
+$router->post('/webhooks/whatsapp', 'WhatsAppWebhookController@receive', ['csrf' => false]);
+
+// AI shop assistant chat bubble (JSON)
+$router->get('/chat/poll', 'ChatController@poll');
+$router->post('/chat/send', 'ChatController@send');
 
 // Location API for cascading dropdowns
 $router->get('/api/locations', 'LocationController@index');

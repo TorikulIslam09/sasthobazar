@@ -32,7 +32,15 @@ class CartController extends Controller
         if (Helpers::str('buy_now') === '1') {
             redirect(Auth::type() === 'customer' ? 'checkout' : 'cart');
         }
-        $this->respond(true, __('cart_added'));
+        $track = null;
+        if (SiteCode::tracking()) { // Pixel / GA4 "AddToCart" needs the product and its price
+            $p = $this->db->fetch('SELECT id, name_en, price FROM products WHERE id = :id', ['id' => $pid]);
+            $v = $vid ? $this->db->fetch('SELECT price FROM product_variants WHERE id = :id AND product_id = :p', ['id' => $vid, 'p' => $pid]) : null;
+            if ($p) {
+                $track = ['id' => (int) $p['id'], 'name' => $p['name_en'], 'price' => (float) ($v['price'] ?? $p['price']), 'qty' => max(1, $qty)];
+            }
+        }
+        $this->respond(true, __('cart_added'), 200, $track, ['in_cart' => Cart::qtyByProduct(true)[$pid] ?? 0, 'product_id' => $pid]);
     }
 
     public function update(): void
@@ -78,10 +86,10 @@ class CartController extends Controller
         redirect('cart');
     }
 
-    private function respond(bool $ok, string $message, int $code = 200): void
+    private function respond(bool $ok, string $message, int $code = 200, ?array $track = null, array $extra = []): void
     {
         if (Helpers::isAjax()) {
-            $this->json(['ok' => $ok, 'message' => $message, 'count' => Cart::count()], $code);
+            $this->json(['ok' => $ok, 'message' => $message, 'count' => Cart::count()] + ($track ? ['track' => $track] : []) + $extra, $code);
         }
         flash($ok ? 'success' : 'error', $message);
         back();

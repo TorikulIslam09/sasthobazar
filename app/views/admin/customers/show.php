@@ -11,6 +11,12 @@ $canEdit = can('customers.edit');
         <h1 class="h4 mb-0"><?= e($u['name']) ?> <span class="badge text-bg-<?= $stColor[$u['status']] ?? 'light' ?>"><?= e(__('cst_' . $u['status'])) ?></span></h1>
         <span class="small text-muted"><?= e(__('joined')) ?> <?= e(dt($u['created_at'], 'd M Y')) ?><?= $u['last_login_at'] ? ' · ' . e(__('last_login')) . ' ' . e(dt($u['last_login_at'], 'd M Y, h:i A')) : '' ?></span>
     </div>
+    <div class="d-flex flex-wrap gap-2">
+    <?= View::partial('admin/_view_as_button', ['uid' => (int) $u['id'], 'status' => $u['status'], 'label' => true]) ?>
+    <?php if (can('notifications.send') && $u['status'] === 'active'): ?>
+        <a class="btn btn-brand btn-sm" href="<?= e(url('admin/customers/message') . '?' . http_build_query(['audience' => 'selected', 'ids' => [(int) $u['id']]])) ?>"><i class="bi bi-send"></i> <?= e(__('cmsg_send_one')) ?></a>
+    <?php endif; ?>
+    </div>
 </div>
 
 <div class="row g-2 mb-3">
@@ -97,7 +103,41 @@ $canEdit = can('customers.edit');
             </ul>
         </div>
 
-        <?php if ($canEdit): ?>
+        <?php if ($canEdit): $ce = static fn(string $f) => isset($errors[$f]) ? ' is-invalid' : ''; $cv = static fn(string $f) => (string) ($_SESSION['_old'][$f] ?? $u[$f] ?? ''); ?>
+            <form method="post" action="<?= e(url('admin/customers/' . $id . '/update')) ?>" class="card border-0 shadow-sm mb-3 small" id="edit" novalidate>
+                <?= csrf_field() ?>
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-pencil-square"></i> <?= e(__('cust_edit')) ?></div>
+                <div class="card-body">
+                    <label class="form-label mb-1" for="ceName"><?= e(__('name')) ?> *</label>
+                    <input class="form-control form-control-sm mb-2<?= $ce('name') ?>" id="ceName" name="name" value="<?= e($cv('name')) ?>" maxlength="150" required>
+                    <?php if (isset($errors['name'])): ?><div class="invalid-feedback d-block mt-n2 mb-2"><?= e($errors['name']) ?></div><?php endif; ?>
+                    <label class="form-label mb-1" for="cePhone"><?= e(__('phone')) ?> *</label>
+                    <input class="form-control form-control-sm mb-2<?= $ce('phone') ?>" id="cePhone" name="phone" value="<?= e($cv('phone')) ?>" inputmode="tel" required>
+                    <?php if (isset($errors['phone'])): ?><div class="invalid-feedback d-block mt-n2 mb-2"><?= e($errors['phone']) ?></div><?php endif; ?>
+                    <label class="form-label mb-1" for="ceEmail"><?= e(__('email')) ?></label>
+                    <input class="form-control form-control-sm mb-2<?= $ce('email') ?>" type="email" id="ceEmail" name="email" value="<?= e($cv('email')) ?>" maxlength="191">
+                    <?php if (isset($errors['email'])): ?><div class="invalid-feedback d-block mt-n2 mb-2"><?= e($errors['email']) ?></div><?php endif; ?>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label mb-1" for="ceGender"><?= e(__('gender')) ?></label>
+                            <select class="form-select form-select-sm" id="ceGender" name="gender">
+                                <option value="">—</option>
+                                <?php foreach (['male', 'female', 'other'] as $g): ?><option value="<?= $g ?>" <?= $cv('gender') === $g ? 'selected' : '' ?>><?= e(__('gender_' . $g)) ?></option><?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label mb-1" for="ceLang"><?= e(__('preferred_language')) ?></label>
+                            <select class="form-select form-select-sm" id="ceLang" name="lang">
+                                <option value="bn" <?= $cv('lang') !== 'en' ? 'selected' : '' ?>><?= e(__('bangla')) ?></option>
+                                <option value="en" <?= $cv('lang') === 'en' ? 'selected' : '' ?>><?= e(__('english')) ?></option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-text mt-0 mb-2"><?= e(__('cust_edit_help')) ?></div>
+                    <button class="btn btn-brand btn-sm"><i class="bi bi-check2"></i> <?= e(__('save')) ?></button>
+                </div>
+            </form>
+            <?php unset($_SESSION['_old']); ?>
             <form method="post" action="<?= e(url('admin/customers/' . $id . '/status')) ?>" class="card border-0 shadow-sm mb-3 small">
                 <?= csrf_field() ?>
                 <div class="card-header bg-white fw-semibold"><i class="bi bi-shield-lock"></i> <?= e(__('cust_account_status')) ?></div>

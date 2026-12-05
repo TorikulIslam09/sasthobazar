@@ -126,6 +126,24 @@ final class Shipment
         if (!$courier || !(int) $courier['is_active']) {
             throw new OrderException(__('courier_inactive'));
         }
+        // one booking at a time per shipment (a double click must not create two parcels at the courier)
+        $lock = 'sb_ship_book_' . $id;
+        if ((int) self::db()->fetchColumn('SELECT GET_LOCK(:k, 0)', ['k' => $lock]) !== 1) {
+            throw new OrderException(__('shipment_booking_busy'));
+        }
+        try {
+            $fresh = (string) self::db()->fetchColumn('SELECT status FROM shipments WHERE id = :id', ['id' => $id]);
+            if (!in_array($fresh, ['pending', 'cancelled'], true)) {
+                throw new OrderException(__('shipment_already_booked'));
+            }
+            return self::bookLocked($id, $sh, $courier, $courierCode, $rider, $by);
+        } finally {
+            self::db()->fetchColumn('SELECT RELEASE_LOCK(:k)', ['k' => $lock]);
+        }
+    }
+
+    private static function bookLocked(int $id, array $sh, array $courier, string $courierCode, array $rider, ?int $by): array
+    {
         $adapter = Courier::adapter($courier);
         if ($courierCode === 'self') {
             if (trim((string) ($rider['name'] ?? '')) === '' || !Auth::isValidBdPhone((string) ($rider['phone'] ?? ''))) {
@@ -154,19 +172,34 @@ final class Shipment
         return self::detail($id);
     }
 
-    /** Cancel the courier booking (before pickup); the shipment can be booked again. */
+    /**
+     * Cancel the courier booking (before pickup); the shipment can be booked again.
+     * The courier is asked FIRST (Pathao: cancel API); only when it confirms is the shipment marked cancelled here.
+     * One cancel at a time per shipment (same lock as booking), so a double click sends one request.
+     */
     public static function cancelBooking(int $id, ?int $by): void
     {
-        $sh = self::detail($id);
-        if (!$sh || $sh['status'] !== 'booked') {
-            throw new OrderException(__('shipment_cannot_cancel'));
+        $lock = 'sb_ship_book_' . $id;
+        if ((int) self::db()->fetchColumn('SELECT GET_LOCK(:k, 0)', ['k' => $lock]) !== 1) {
+            throw new OrderException(__('shipment_booking_busy'));
         }
-        $courier = Courier::find((int) $sh['courier_id']);
-        if ($courier) {
-            Courier::adapter($courier)->cancelParcel((string) $sh['consignment_id'], (string) $sh['tracking_no']);
+        try {
+            $sh = self::detail($id);
+            if (!$sh || $sh['status'] !== 'booked') {
+                throw new OrderException(__('shipment_cannot_cancel'));
+            }
+            $courier = Courier::find((int) $sh['courier_id']);
+            if ($courier && !Courier::adapter($courier)->cancelParcel((string) $sh['consignment_id'], (string) $sh['tracking_no'])) {
+                // a courier without a cancel API: cancelling only here and booking again would send a SECOND parcel.
+                throw new OrderException(__('shipment_cancel_in_panel', ['courier' => $courier['name'], 'tracking' => $sh['tracking_no']]));
+            }
+            self::db()->update('shipments', ['status' => 'cancelled', 'booked_at' => null], 'id = :id', ['id' => $id]);
+            $real = !str_starts_with((string) $sh['consignment_id'], 'MOCK-');
+            self::event($id, 'cancelled', __('sh_booking_cancelled') . ($real && $courier ? ' ' . __('sh_cancel_confirmed_by', ['courier' => $courier['name']]) : ''), 'staff', null, $by);
+            Audit::log('shipments.cancel', 'shipments', $id, null, ['tracking' => $sh['tracking_no'], 'courier_confirmed' => $real]);
+        } finally {
+            self::db()->fetchColumn('SELECT RELEASE_LOCK(:k)', ['k' => $lock]);
         }
-        self::db()->update('shipments', ['status' => 'cancelled', 'booked_at' => null], 'id = :id', ['id' => $id]);
-        self::event($id, 'cancelled', __('sh_booking_cancelled'), 'staff', null, $by);
     }
 
     /**
@@ -193,12 +226,17 @@ final class Shipment
                 self::event($id, $status, __('sh_ignored_final', ['status' => __('sh_' . $from)]) . ($note ? ' ' . $note : ''), $source, $raw, $by);
                 return false;
             }
-            if ((self::RANK[$status] ?? 0) < (self::RANK[$from] ?? 0) && !in_array($status, ['failed', 'on_hold', 'returning', 'returned', 'lost'], true)) {
+            // cancelled by the courier (e.g. pickup cancelled in the Pathao panel) is accepted while not yet picked up
+            $courierCancel = $status === 'cancelled' && in_array($from, ['booked', 'on_hold'], true);
+            if (!$courierCancel && (self::RANK[$status] ?? 0) < (self::RANK[$from] ?? 0) && !in_array($status, ['failed', 'on_hold', 'returning', 'returned', 'lost'], true)) {
                 self::event($id, $status, __('sh_ignored_old') . ($note ? ' ' . $note : ''), $source, $raw, $by);
                 return false;
             }
             $now = date('Y-m-d H:i:s');
             $set = ['status' => $status, 'last_synced_at' => $source === 'staff' ? $sh['last_synced_at'] : $now];
+            if ($courierCancel) {
+                $set['booked_at'] = null; // can be booked again
+            }
             if (in_array($status, ['picked_up', 'in_transit', 'out_for_delivery'], true) && !$sh['shipped_at']) {
                 $set['shipped_at'] = $now;
             }

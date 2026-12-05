@@ -16,6 +16,11 @@ final class Audit
 
     public static function log(string $action, ?string $entityType = null, ?int $entityId = null, ?array $old = null, ?array $new = null, ?int $userId = null): void
     {
+        // "view as": the action is done by the super admin, on the viewed account's screen
+        if ($userId === null && !empty($_SESSION['view_as']['id'])) {
+            $userId = (int) $_SESSION['view_as']['id'];
+            $action .= ' [as #' . (int) ($_SESSION['auth_id'] ?? 0) . ']';
+        }
         try {
             Database::getInstance()->insert('audit_logs', [
                 'user_id'     => $userId ?? ($_SESSION['auth_id'] ?? null),

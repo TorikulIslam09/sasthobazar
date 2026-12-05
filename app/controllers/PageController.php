@@ -6,15 +6,26 @@ class PageController extends Controller
 {
     public function page(string $slug): void
     {
-        $p = $this->db->fetch('SELECT * FROM pages WHERE slug = :s AND is_active = 1', ['s' => $slug]);
-        if (!$p) {
+        $p = $this->db->fetch('SELECT * FROM pages WHERE slug = :s', ['s' => $slug]);
+        if (!$p || (!(int) $p['is_active'] && PageLayout::mode() === '')) { // hidden pages: only admins previewing in the page builder
             $this->notFound();
         }
         $title = tr($p['title_bn'], $p['title_en']);
         $content = tr($p['content_bn'], (string) $p['content_en']);
+        [$seoT, $seoD] = Seo::forPage($p);
+        if (PageLayout::active('page:' . $slug)) { // built with the visual page builder
+            $this->view('shop/page_built', [
+                'title'           => $seoT ?: $title,
+                'metaDescription' => $seoD ?: Html::excerpt($content, 160),
+                'page'            => $p,
+                'heading'         => $title,
+                'layoutKey'       => 'page:' . $slug,
+            ]);
+            return;
+        }
         $this->view('shop/page', [
-            'title'           => $p['meta_title'] ?: $title,
-            'metaDescription' => $p['meta_description'] ?: Html::excerpt($content, 160),
+            'title'           => $seoT ?: $title,
+            'metaDescription' => $seoD ?: Html::excerpt($content, 160),
             'page'            => $p,
             'heading'         => $title,
             'content'         => Html::clean($content), // cleaned on save too; cleaned again in case of old / imported content
@@ -41,8 +52,8 @@ class PageController extends Controller
             $groups[$r['category']][] = $r;
         }
         $this->view('shop/faq', [
-            'title'           => __('faq_title'),
-            'metaDescription' => __('faq_meta'),
+            'title'           => Seo::forStatic('faq')[0],
+            'metaDescription' => Seo::forStatic('faq')[1],
             'groups'          => $groups,
             'q'               => $q,
         ]);
@@ -55,8 +66,8 @@ class PageController extends Controller
         $params = $cat !== '' ? ['c' => $cat] : [];
         $pager = new Paginator((int) $this->db->fetchColumn("SELECT COUNT(*) FROM blog_posts WHERE {$where}", $params), 12);
         $this->view('shop/blog', [
-            'title'           => $cat !== '' ? __('blogcat_' . $cat) : __('blog_title'),
-            'metaDescription' => __('blog_meta'),
+            'title'           => ($cat !== '' ? __('blogcat_' . $cat) : Seo::forStatic('blog')[0]) . ($pager->page > 1 ? ' – ' . __('seo_page_n', ['n' => num($pager->page)]) : ''),
+            'metaDescription' => Seo::forStatic('blog')[1],
             'posts'           => $this->db->fetchAll(
                 "SELECT id, slug, title_en, title_bn, excerpt_en, excerpt_bn, content_en, content_bn, image, category, published_at
                    FROM blog_posts WHERE {$where} ORDER BY published_at DESC, id DESC LIMIT {$pager->perPage} OFFSET {$pager->offset()}",
@@ -81,9 +92,10 @@ class PageController extends Controller
         }
         $title = tr($p['title_bn'], $p['title_en']);
         $content = tr($p['content_bn'], (string) $p['content_en']);
+        [$seoT, $seoD] = Seo::forPost($p);
         $this->view('shop/post', [
-            'title'           => $p['meta_title'] ?: $title,
-            'metaDescription' => $p['meta_description'] ?: (tr($p['excerpt_bn'], (string) $p['excerpt_en']) ?: Html::excerpt($content, 160)),
+            'title'           => $seoT ?: $title,
+            'metaDescription' => $seoD ?: (tr($p['excerpt_bn'], (string) $p['excerpt_en']) ?: Html::excerpt($content, 160)),
             'post'            => $p,
             'heading'         => $title,
             'content'         => Html::clean($content),

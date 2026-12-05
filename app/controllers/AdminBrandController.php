@@ -146,6 +146,8 @@ class AdminBrandController extends Controller
             'description'      => 'max:5000',
             'meta_title'       => 'max:255',
             'meta_description' => 'max:500',
+            'meta_title_bn' => 'max:255',
+            'meta_description_bn' => 'max:500',
         ]);
         $selfId = (int) ($brand['id'] ?? 0);
         if (!isset($errors['name']) && Brand::nameExists($in['name'], $selfId)) {
@@ -184,6 +186,8 @@ class AdminBrandController extends Controller
             'is_active'        => (int) $in['is_active'],
             'meta_title'       => ($in['meta_title'] ?? '') ?: null,
             'meta_description' => ($in['meta_description'] ?? '') ?: null,
+            'meta_title_bn'       => trim((string) ($in['meta_title_bn'] ?? '')) ?: null,
+            'meta_description_bn' => trim((string) ($in['meta_description_bn'] ?? '')) ?: null,
         ];
     }
 

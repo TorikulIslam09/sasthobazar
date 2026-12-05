@@ -71,11 +71,8 @@ $action = $offer ? url('vendor-panel/offers/' . (int) $offer['id']) : url('vendo
                 <option value="product" <?= $val('applies_to') === 'product' ? 'selected' : '' ?>><?= e(__('selected_products')) ?></option>
             </select>
         </div>
-        <div class="col-md-8" data-show-when="applies_to:product">
-            <label class="form-label" for="alp"><?= e(__('products')) ?> *</label>
-            <input class="<?= $cls('applies_products') ?>" id="alp" name="applies_products" value="<?= e($val('applies_products')) ?>" placeholder="12, 15, SKU-001">
-            <div class="form-text"><?= e(__('vendor_offer_products_help')) ?> <a href="<?= e(url('vendor-panel/products')) ?>" target="_blank"><?= e(__('my_products')) ?></a></div>
-            <?= $err('applies_products') ?>
+        <div class="col-12" data-show-when="applies_to:product">
+            <?= View::partial('partials/offer_products', ['refs' => $val('applies_products'), 'vendorId' => (int) $vendor['id'], 'lookup' => url('vendor-panel/offers/lookup/products'), 'error' => $errors['applies_products'] ?? null]) ?>
         </div>
 
         <div class="col-6 col-md-4">

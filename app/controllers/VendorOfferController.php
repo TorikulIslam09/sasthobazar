@@ -75,6 +75,13 @@ class VendorOfferController extends VendorBaseController
         Helpers::clearOld();
     }
 
+    /** GET vendor-panel/offers/lookup/products?q= - only this seller's own products. */
+    public function lookupProducts(): void
+    {
+        $v = $this->activeVendor();
+        $this->json(OfferForm::searchProducts(Helpers::str('q'), (int) $v['id']));
+    }
+
     public function store(): void
     {
         $v = $this->activeVendor();

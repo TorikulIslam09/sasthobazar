@@ -9,6 +9,7 @@ class AdminOrderController extends Controller
         $date = static fn(string $k) => preg_match('/^\d{4}-\d{2}-\d{2}$/', Helpers::str($k)) ? Helpers::str($k) : '';
         return [
             'status'         => in_array(Helpers::str('status'), Order::STATUSES, true) ? Helpers::str('status') : '',
+            'group'          => isset(OrderView::GROUPS[Helpers::str('group')]) ? Helpers::str('group') : '',
             'q'              => mb_substr(Helpers::str('q'), 0, 100),
             'payment_method' => in_array(Helpers::str('payment_method'), Order::PAYMENT_METHODS, true) ? Helpers::str('payment_method') : '',
             'payment_status' => isset(OrderView::PAY_BADGES[Helpers::str('payment_status')]) ? Helpers::str('payment_status') : '',
@@ -120,6 +121,83 @@ class AdminOrderController extends Controller
         redirect('admin/orders/' . (int) $id . '#history');
     }
 
+    /** Correct the customer / delivery details (before the parcel is booked). */
+    public function details(string $id): void
+    {
+        $in = [];
+        foreach (['customer_name', 'customer_phone', 'customer_email', 'shipping_name', 'shipping_phone', 'shipping_address', 'postcode', 'customer_note'] as $k) {
+            $in[$k] = trim(Helpers::str($k));
+        }
+        $errors = $this->validate($in, [
+            'customer_name' => 'required|max:150', 'customer_email' => 'email|max:191', 'shipping_name' => 'required|max:150',
+            'shipping_address' => 'required|max:500', 'postcode' => 'max:10', 'customer_note' => 'max:500',
+        ]);
+        foreach (['customer_phone', 'shipping_phone'] as $k) {
+            if (!Auth::isValidBdPhone($in[$k])) {
+                $errors[$k] = __('v_phone');
+            } else {
+                $in[$k] = Auth::normalizePhone($in[$k]);
+            }
+        }
+        if ($errors) {
+            flash('error', implode(' · ', array_unique($errors)));
+            redirect('admin/orders/' . (int) $id . '#edit-details');
+        }
+        try {
+            OrderEdit::details((int) $id, $in, (int) Auth::id());
+            flash('success', __('oe_details_saved'));
+        } catch (OrderException $e) {
+            flash('error', $e->getMessage());
+        }
+        redirect('admin/orders/' . (int) $id);
+    }
+
+    /** Change item quantities / remove items (unpaid order, not shipped yet). */
+    public function items(string $id): void
+    {
+        $qtys = [];
+        foreach ((array) ($_POST['qty'] ?? []) as $itemId => $q) {
+            if (!ctype_digit((string) $itemId) || !is_scalar($q) || !preg_match('/^\d{1,6}$/', trim((string) $q))) {
+                flash('error', __('oe_qty_bad'));
+                redirect('admin/orders/' . (int) $id);
+            }
+            $qtys[(int) $itemId] = (int) trim((string) $q);
+        }
+        foreach ((array) ($_POST['remove'] ?? []) as $itemId => $on) {
+            if (ctype_digit((string) $itemId) && $on === '1') {
+                $qtys[(int) $itemId] = 0;
+            }
+        }
+        try {
+            OrderEdit::items((int) $id, $qtys, (int) Auth::id());
+            flash('success', __('oe_items_saved'));
+        } catch (OrderException|InventoryException $e) {
+            flash('error', $e->getMessage());
+        }
+        redirect('admin/orders/' . (int) $id);
+    }
+
+    /** Delete an order completely (test / wrong orders; not once money or a real parcel is involved). */
+    public function destroy(string $id): void
+    {
+        $o = Order::find((int) $id);
+        if (!$o) {
+            $this->notFound();
+        }
+        if (strcasecmp(trim(Helpers::str('confirm_no')), (string) $o['order_no']) !== 0) {
+            flash('error', __('oe_del_confirm_wrong'));
+            redirect('admin/orders/' . (int) $id . '#delete');
+        }
+        try {
+            $no = OrderEdit::delete((int) $id, (int) Auth::id());
+            flash('success', __('oe_deleted', ['no' => $no]));
+            redirect('admin/orders');
+        } catch (OrderException $e) {
+            flash('error', $e->getMessage());
+            redirect('admin/orders/' . (int) $id);
+        }
+    }
+
     public function prescription(string $id): void
     {
         $approve = Helpers::str('decision') === 'approve';
@@ -177,6 +255,44 @@ class AdminOrderController extends Controller
         redirect('admin/orders/' . (int) $id . '#returns');
     }
 
+    /** Staff-made refund from the order page. */
+    public function refund(string $id): void
+    {
+        $o = Order::find((int) $id);
+        if (!$o) {
+            $this->notFound();
+        }
+        $amount = Helpers::str('amount');
+        $method = Helpers::str('method');
+        $reason = trim(Helpers::str('reason'));
+        $account = trim(Helpers::str('account_details'));
+        $ref = Helpers::str('sent_now') === '1' ? trim(Helpers::str('reference_no')) : '';
+        $back = 'admin/orders/' . (int) $id . '#returns';
+        $error = null;
+        if (!is_numeric($amount) || (float) $amount <= 0) {
+            $error = __('refund_amount_invalid');
+        } elseif (!in_array($method, array_merge(['original'], Order::REFUND_METHODS), true)) {
+            $error = __('refund_method_invalid');
+        } elseif ($reason === '' || mb_strlen($reason) > 500) {
+            $error = __('refund_reason_required');
+        } elseif (mb_strlen($account) > 255) {
+            $error = __('refund_account') . ': max 255';
+        } elseif (Helpers::str('sent_now') === '1' && ($ref === '' || mb_strlen($ref) > 100)) {
+            $error = __('refund_ref_required');
+        }
+        if ($error !== null) {
+            flash('error', $error);
+            redirect($back);
+        }
+        try {
+            $sum = Order::issueRefund((int) $id, (float) $amount, $method, $account, $reason, $ref !== '' ? $ref : null, (int) Auth::id());
+            flash('success', __($ref !== '' ? 'refund_done' : 'refund_created', ['amount' => money($sum)]));
+        } catch (OrderException $e) {
+            flash('error', $e->getMessage());
+        }
+        redirect($back);
+    }
+
     /** Bulk: change status of the ticked orders, or print their invoices. */
     public function bulk(): void
     {
@@ -189,6 +305,12 @@ class AdminOrderController extends Controller
         }
         if ($action === 'print') {
             redirect('admin/orders/invoices?ids=' . implode(',', $ids));
+        }
+        if ($action === 'courier') {
+            $this->authorize('shipments.create');
+            sort($ids);
+            $this->courierMany($ids);
+            back();
         }
         if (!in_array($action, ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled'], true)) {
             flash('error', __('v_in'));
@@ -217,6 +339,70 @@ class AdminOrderController extends Controller
             flash('error', $f);
         }
         back();
+    }
+
+    /* ---------------- Send to courier (one click from the list) ---------------- */
+
+    /** POST admin/orders/{id}/courier: book the order's shipment(s) with the default courier. */
+    public function courier(string $id): void
+    {
+        $this->courierMany([(int) $id]);
+        back();
+    }
+
+    /** Book every waiting shipment of these orders with the default courier; a new order is confirmed first. */
+    private function courierMany(array $ids): void
+    {
+        $code = Courier::defaultCode();
+        $courier = Courier::findByCode($code);
+        if (!$courier || !(int) $courier['is_active'] || $code === 'self') {
+            flash('error', __('courier_default_missing'));
+            return;
+        }
+        $booked = [];
+        $failed = [];
+        $mock = 0;
+        foreach ($ids as $id) {
+            $o = Order::find((int) $id);
+            if (!$o) {
+                continue;
+            }
+            try {
+                if ($o['status'] === 'prescription_review') {
+                    throw new OrderException(__('courier_rx_first'));
+                }
+                if (!in_array($o['status'], OrderView::COURIER_READY, true)) {
+                    throw new OrderException(__('courier_not_ready', ['status' => __('os_' . $o['status'])]));
+                }
+                if ($o['status'] === 'pending') { // new order: confirm it first (same as the Confirm button)
+                    if (!can('orders.update_status')) {
+                        throw new OrderException(__('courier_confirm_first'));
+                    }
+                    Order::changeStatus((int) $o['id'], 'confirmed', __('hist_courier_confirm'), true, (int) Auth::id());
+                }
+                $waiting = $this->db->fetchAll(
+                    "SELECT id FROM shipments WHERE order_id = :o AND status IN ('pending','cancelled') AND delivery_option <> 'pickup' ORDER BY id",
+                    ['o' => (int) $o['id']]
+                );
+                if (!$waiting) {
+                    throw new OrderException(__('courier_nothing_waiting'));
+                }
+                foreach ($waiting as $sh) {
+                    $res = Shipment::book((int) $sh['id'], $code, [], (int) Auth::id());
+                    $booked[] = $o['order_no'] . ' → ' . $res['tracking_no'];
+                    $mock += (int) $res['is_mock'];
+                }
+            } catch (OrderException | InventoryException $e) {
+                $failed[] = $o['order_no'] . ': ' . $e->getMessage();
+            }
+        }
+        if ($booked) {
+            flash('success', __('courier_sent', ['courier' => $courier['name'], 'list' => implode(', ', array_slice($booked, 0, 10))]));
+        }
+        Courier::flashIfMock($code, $mock);
+        foreach (array_slice($failed, 0, 10) as $m) {
+            flash('error', $m);
+        }
     }
 
     /** One or many invoices on the print layout. */

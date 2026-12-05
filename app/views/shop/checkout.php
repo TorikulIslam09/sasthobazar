@@ -21,6 +21,7 @@ $sum = CheckoutController::summaryJson($t);
 $optIcons = ['standard' => 'bi-truck', 'express' => 'bi-lightning-charge', 'pickup' => 'bi-shop'];
 ?>
 <nav class="sb-crumbs"><a href="<?= e(url('/')) ?>"><?= e(__('home')) ?></a> › <a href="<?= e(url('cart')) ?>"><?= e(__('cart')) ?></a> › <span><?= e(__('checkout')) ?></span></nav>
+<h1 class="h5 fw-bold mb-3"><?= e(__('checkout')) ?></h1>
 
 <?php if (isset($errors['_'])): ?><div class="alert alert-danger"><?= e($errors['_']) ?></div><?php endif; ?>
 
@@ -203,7 +204,9 @@ $optIcons = ['standard' => 'bi-truck', 'express' => 'bi-lightning-charge', 'pick
         <!-- 3. Payment -->
         <section class="sb-block">
             <h2 class="sb-step-title"><span><?= $cart['has_rx'] ? 3 : 2 ?></span> <?= e(__('payment_method')) ?></h2>
-            <?php if (!$methods): ?>
+            <?php if (!empty($cart['no_cod']) && setting('cod_enabled', true)): ?>
+                <div class="alert alert-info small"><i class="bi bi-info-circle"></i> <?= e(__($methods ? 'cod_not_for_items_pay_online' : 'cod_not_for_items', ['items' => implode(', ', $cart['no_cod'])])) ?></div>
+            <?php elseif (!$methods): ?>
                 <div class="alert alert-warning small"><?= e(__('pay_method_unavailable')) ?></div>
             <?php endif; ?>
             <div class="sb-paybox">

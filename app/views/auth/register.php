@@ -35,5 +35,8 @@ $cls = static fn(string $f) => isset($errors[$f]) ? 'form-control is-invalid' : 
             <button class="btn btn-brand w-100"><?= e(__('register')) ?></button>
         </form>
         <p class="text-center small mt-3 mb-0"><?= e(__('have_account')) ?> <a href="<?= e(url('login')) ?>"><?= e(__('login')) ?></a></p>
+        <?php if (setting('vendor_registration_enabled', true)): ?>
+            <p class="text-center small mt-2 mb-0 text-muted"><i class="bi bi-shop"></i> <?= e(__('want_to_sell')) ?> <a href="<?= e(url('vendor-panel/register')) ?>"><?= e(__('vendor_register')) ?></a></p>
+        <?php endif; ?>
     </div>
 </div>

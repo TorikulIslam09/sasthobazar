@@ -40,6 +40,7 @@ $field = static function (string $name, string $label, string $type = 'text', ar
                     <div class="col-md-6"><?= $field('youtube_url', 'YouTube', 'url', ['maxlength' => 255, 'placeholder' => 'https://youtube.com/...']) ?></div>
                     <div class="col-md-6"><?= $field('instagram_url', 'Instagram', 'url', ['maxlength' => 255, 'placeholder' => 'https://instagram.com/...']) ?></div>
                     <div class="col-md-6"><?= $field('whatsapp_number', 'WhatsApp', 'text', ['maxlength' => 20, 'placeholder' => '8801XXXXXXXXX']) ?></div>
+                    <div class="col-md-6"><?= $field('messenger_url', 'Messenger', 'url', ['maxlength' => 255, 'placeholder' => 'https://m.me/yourpage']) ?></div>
                 </div>
             </div>
             <div class="card border-0 shadow-sm">

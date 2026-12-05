@@ -25,16 +25,58 @@ final class OfferForm
         return $in;
     }
 
-    /** "SKU-1, 15" for product ids (SKU when the product has one). */
+    /** "12, 15" for product ids (the product table in the form sends ids; typed SKUs are still accepted by parse()). */
     public static function productRefs(array $ids): string
     {
-        if (!$ids) {
-            return '';
+        return implode(', ', array_map('intval', $ids));
+    }
+
+    private const PICK_COLS = "p.id, p.name_en, p.name_bn, p.sku, p.price, GREATEST(p.mrp, p.price) AS mrp, p.status, p.vendor_id,
+        (SELECT pi.path FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order, pi.id LIMIT 1) AS image";
+
+    /** One product for the offer table / search list (plain JSON-able data). */
+    private static function pickRow(array $p): array
+    {
+        return ['id' => (int) $p['id'], 'name' => tr($p['name_bn'], $p['name_en']), 'sku' => (string) ($p['sku'] ?? ''),
+                'price' => (float) $p['price'], 'mrp' => (float) $p['mrp'], 'price_text' => money($p['price']), 'mrp_text' => money($p['mrp']),
+                'image' => $p['image'] ? url($p['image']) : null, 'inactive' => $p['status'] !== 'active'];
+    }
+
+    /** Rows for the products already in the offer: refs are ids or SKUs ("12, SKU-1"), kept in that order. */
+    public static function productRows(string $refs, ?int $vendorId = null): array
+    {
+        $out = [];
+        foreach (array_slice(preg_split('/[\s,]+/', $refs, -1, PREG_SPLIT_NO_EMPTY), 0, 2000) as $ref) {
+            $p = Database::getInstance()->fetch('SELECT ' . self::PICK_COLS . ' FROM products p WHERE p.deleted_at IS NULL AND (p.id = :id OR p.sku = :sku)'
+                . ($vendorId ? ' AND p.vendor_id = :v' : '') . ' LIMIT 1',
+                ['id' => ctype_digit($ref) ? (int) $ref : 0, 'sku' => $ref] + ($vendorId ? ['v' => $vendorId] : []));
+            if ($p && !isset($out[(int) $p['id']])) {
+                $out[(int) $p['id']] = self::pickRow($p);
+            }
         }
-        $in = implode(',', array_map('intval', $ids));
-        $rows = Database::getInstance()->fetchAll("SELECT id, sku FROM products WHERE id IN ({$in})");
-        $map = array_column($rows, 'sku', 'id');
-        return implode(', ', array_map(static fn($id) => ($map[$id] ?? '') !== '' ? $map[$id] : (string) $id, $ids));
+        return array_values($out);
+    }
+
+    /** Search by product name (English / Bangla), SKU, variant SKU, barcode or #id - for adding products to an offer. */
+    public static function searchProducts(string $q, ?int $vendorId = null): array
+    {
+        $q = trim(mb_substr($q, 0, 100));
+        if (mb_strlen($q) < 2 && !ctype_digit($q)) {
+            return [];
+        }
+        $like = '%' . addcslashes($q, '%_\\') . '%';
+        $start = addcslashes($q, '%_\\') . '%';
+        $rows = Database::getInstance()->fetchAll(
+            'SELECT ' . self::PICK_COLS . ' FROM products p
+              WHERE p.deleted_at IS NULL' . ($vendorId ? ' AND p.vendor_id = :v' : '') . '
+                AND (p.id = :id OR p.sku = :sku OR p.barcode = :bc OR p.name_en LIKE :l1 OR p.name_bn LIKE :l2 OR p.sku LIKE :l3
+                     OR EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = p.id AND (pv.sku = :vs OR pv.barcode = :vb)))
+           ORDER BY (p.id = :id2 OR p.sku = :sku2) DESC, (p.name_en LIKE :s1 OR p.name_bn LIKE :s2) DESC, p.status = \'active\' DESC, p.name_en
+              LIMIT 12',
+            ['id' => ctype_digit($q) ? (int) $q : 0, 'id2' => ctype_digit($q) ? (int) $q : 0, 'sku' => $q, 'sku2' => $q, 'bc' => $q, 'vs' => $q, 'vb' => $q,
+             'l1' => $like, 'l2' => $like, 'l3' => $like, 's1' => $start, 's2' => $start] + ($vendorId ? ['v' => $vendorId] : [])
+        );
+        return array_map([self::class, 'pickRow'], $rows);
     }
 
     /**

@@ -21,6 +21,7 @@ class AdminSettingController extends Controller
         'youtube_url'     => ['string', 'social'],
         'instagram_url'   => ['string', 'social'],
         'whatsapp_number' => ['string', 'social'],
+        'messenger_url'   => ['string', 'social'],
         'meta_title'      => ['string', 'seo'],
         'meta_description'=> ['string', 'seo'],
     ];
@@ -61,6 +62,7 @@ class AdminSettingController extends Controller
             'youtube_url'      => 'url|max:255',
             'instagram_url'    => 'url|max:255',
             'whatsapp_number'  => 'max:20',
+            'messenger_url'    => 'url|max:255',
             'meta_title'       => 'max:160',
             'meta_description' => 'max:300',
         ]);
@@ -149,6 +151,7 @@ class AdminSettingController extends Controller
         'payout_hold_days'     => ['int', 'vendor'],
         'vendor_registration_enabled' => ['bool', 'vendor'],
         'vendor_auto_approve'  => ['bool', 'vendor'],
+        'vendor_can_add_products' => ['bool', 'vendor'],
     ];
     public const ACCOUNT_TYPES = ['personal', 'merchant', 'agent'];
 
@@ -156,7 +159,7 @@ class AdminSettingController extends Controller
     {
         $values = [];
         foreach (self::FIELDS as $k => [$type]) {
-            $values[$k] = setting($k, $type === 'bool' ? false : '');
+            $values[$k] = setting($k, $type === 'bool' ? in_array($k, ['vendor_registration_enabled', 'vendor_can_add_products'], true) : ''); // these two are on until switched off
         }
         $values['customer_cancel_until'] = isset(Order::CANCEL_UNTIL[(string) $values['customer_cancel_until']]) ? $values['customer_cancel_until'] : 'confirmed';
         $old = $_SESSION['_old'] ?? null;

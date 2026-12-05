@@ -44,7 +44,7 @@ final class PrivateFile
                 return __('rx_bad_type', ['name' => $name]);
             }
         }
-        if (preg_match('/<\?(php|=)|<script/i', $raw)) {
+        if (Upload::hasScript($raw)) {
             return __('rx_bad_type', ['name' => $name]);
         }
         return null;

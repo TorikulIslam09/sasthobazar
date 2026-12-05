@@ -6,7 +6,7 @@ class AdminCourierController extends Controller
 {
     /** Extra config fields per courier (stored in api_config). */
     public const FIELDS = [
-        'pathao'    => ['client_id', 'username', 'password', 'store_id', 'webhook_secret', 'default_city_id', 'default_zone_id'],
+        'pathao'    => ['client_id', 'username', 'password', 'store_id', 'webhook_secret', 'integration_secret', 'default_city_id', 'default_zone_id'],
         'steadfast' => [],
         'redx'      => ['delivery_area_id', 'pickup_store_id'],
         'paperfly'  => ['username', 'password', 'pickup_thana', 'pickup_district'],
@@ -26,7 +26,7 @@ class AdminCourierController extends Controller
             'title'    => __('couriers'),
             'couriers' => $couriers,
             'stats'    => $stats,
-            'mockMode' => (bool) setting('courier_mock_mode', true),
+            'mockMode' => (bool) setting('courier_mock_mode', false),
         ], 'admin');
     }
 
@@ -77,6 +77,26 @@ class AdminCourierController extends Controller
         redirect('admin/couriers#c' . (int) $id);
     }
 
+    /** Make this courier the default one (listed first and pre-selected when booking). */
+    public function makeDefault(string $id): void
+    {
+        $c = Courier::find((int) $id);
+        if (!$c) {
+            $this->notFound();
+        }
+        $this->db->query(
+            "INSERT INTO settings (`group`, `key`, `value`, `type`, `label`, `is_public`) VALUES ('courier', 'default_courier', :v, 'string', 'Default courier', 0)
+             ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)",
+            ['v' => $c['code']]
+        );
+        if (!(int) $c['is_active']) {
+            $this->db->update('couriers', ['is_active' => 1], 'id = :id', ['id' => (int) $c['id']]);
+        }
+        Audit::log('couriers.default', 'couriers', (int) $c['id'], null, ['default_courier' => $c['code']]);
+        flash('success', __('courier_default_set', ['name' => $c['name']]));
+        redirect('admin/couriers#c' . (int) $c['id']);
+    }
+
     /** Test the courier login (live API, even in test mode). Pathao: also lists the merchant's stores and their IDs. */
     public function test(string $id): void
     {
@@ -97,7 +117,18 @@ class AdminCourierController extends Controller
         try {
             $stores = $adapter->stores();
             $_SESSION['pathao_stores'] = array_slice($stores, 0, 20);
-            flash('success', __('pathao_test_ok', ['n' => num(count($stores))]));
+            flash('success', __('pathao_test_ok', ['n' => num(count($stores))]) . ' ' . __('pathao_test_cities', ['n' => num(count($adapter->cities()))]));
+            $sid = trim((string) ($cfg['store_id'] ?? ''));
+            if ($sid !== '' && !in_array($sid, array_column($stores, 'id'), true)) {
+                flash('error', __('pathao_store_wrong', ['id' => $sid])); // a Store ID from another account / sandbox: every booking would fail
+            }
+            // Store ID still empty: take the (first active) store, so bookings are not silently fake
+            if (trim((string) ($cfg['store_id'] ?? '')) === '' && $stores) {
+                $pick = array_values(array_filter($stores, static fn($s) => $s['active']))[0] ?? $stores[0];
+                $cfg['store_id'] = $pick['id'];
+                $this->db->update('couriers', ['api_config' => json_encode($cfg)], 'id = :id', ['id' => (int) $id]);
+                flash('success', __('pathao_store_filled', ['id' => $pick['id'], 'name' => $pick['name']]));
+            }
         } catch (Throwable $e) {
             flash('error', $e->getMessage());
         }

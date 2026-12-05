@@ -108,6 +108,7 @@ class AdminShipmentController extends Controller
             }
             $sh = Shipment::book((int) $id, Helpers::str('courier'), $rider, (int) Auth::id());
             flash('success', __('shipment_booked', ['tracking' => $sh['tracking_no']]));
+            Courier::flashIfMock(Helpers::str('courier'), (int) $sh['is_mock']);
         } catch (OrderException $e) {
             flash('error', $e->getMessage());
         }
@@ -137,10 +138,11 @@ class AdminShipmentController extends Controller
             back();
         }
         $ok = 0;
+        $mock = 0;
         $fail = [];
         foreach ($ids as $id) {
             try {
-                Shipment::book($id, $code, [], (int) Auth::id());
+                $mock += (int) Shipment::book($id, $code, [], (int) Auth::id())['is_mock'];
                 $ok++;
             } catch (OrderException $e) {
                 $fail[] = '#' . $id . ': ' . $e->getMessage();
@@ -149,6 +151,7 @@ class AdminShipmentController extends Controller
         if ($ok) {
             flash('success', __('shipments_booked_n', ['n' => num($ok)]));
         }
+        Courier::flashIfMock($code, $mock);
         foreach (array_slice($fail, 0, 8) as $m) {
             flash('error', $m);
         }

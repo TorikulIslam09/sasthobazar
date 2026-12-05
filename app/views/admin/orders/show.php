@@ -9,7 +9,13 @@ if (!can('orders.cancel')) {
 }
 $openReturns = array_values(array_filter($refunds, static fn($r) => $r['status'] === 'requested'));
 $approvedRefunds = array_values(array_filter($refunds, static fn($r) => $r['status'] === 'approved'));
+$refundable = Order::refundableAmount($o);
+$canRefund = can('refunds.approve') && $refundable > 0;
 $rxColor = ['pending' => 'warning', 'approved' => 'success', 'rejected' => 'danger'];
+$canEditOrder = can('orders.edit');
+$detailsBlock = OrderEdit::detailsBlock($o);
+$itemsBlock = OrderEdit::itemsBlock($o);
+$activeItems = array_values(array_filter($items, static fn($it) => $it['status'] === 'active'));
 ?>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
@@ -111,7 +117,37 @@ $rxColor = ['pending' => 'warning', 'approved' => 'success', 'rejected' => 'dang
         <?php endif; ?>
 
         <div class="card border-0 shadow-sm mb-3">
-            <div class="card-header bg-white"><?= e(__('items')) ?></div>
+            <div class="card-header bg-white d-flex justify-content-between align-items-center"><span><?= e(__('items')) ?></span>
+                <?php if ($canEditOrder): ?>
+                    <?php if ($itemsBlock === null): ?>
+                        <button class="btn btn-sm btn-outline-primary py-0" type="button" data-bs-toggle="collapse" data-bs-target="#editItems" aria-expanded="false"><i class="bi bi-pencil"></i> <?= e(__('oe_edit_items')) ?></button>
+                    <?php else: ?>
+                        <span class="small text-muted" title="<?= e($itemsBlock) ?>"><i class="bi bi-lock"></i> <?= e(__('oe_items_locked')) ?></span>
+                    <?php endif; ?>
+                <?php endif; ?>
+            </div>
+            <?php if ($canEditOrder && $itemsBlock === null): ?>
+            <div class="collapse border-bottom" id="editItems">
+                <form method="post" action="<?= e(url('admin/orders/' . $id . '/items')) ?>" class="p-3 bg-light" data-confirm="<?= e(__('oe_items_confirm')) ?>">
+                    <?= csrf_field() ?>
+                    <div class="small text-muted mb-2"><i class="bi bi-info-circle"></i> <?= e(__('oe_items_help')) ?></div>
+                    <table class="table table-sm align-middle small mb-2 bg-white">
+                        <thead><tr><th><?= e(__('product')) ?></th><th class="text-end"><?= e(__('price')) ?></th><th style="width:110px"><?= e(__('quantity')) ?></th><th class="text-center"><?= e(__('oe_remove')) ?></th></tr></thead>
+                        <tbody>
+                        <?php foreach ($activeItems as $it): ?>
+                            <tr>
+                                <td><?= e(OrderView::itemName($it)) ?></td>
+                                <td class="text-end"><?= e(money($it['unit_price'])) ?></td>
+                                <td><input class="form-control form-control-sm text-end" name="qty[<?= (int) $it['id'] ?>]" value="<?= (int) $it['quantity'] ?>" inputmode="numeric" aria-label="<?= e(__('quantity')) ?>"></td>
+                                <td class="text-center"><input class="form-check-input" type="checkbox" name="remove[<?= (int) $it['id'] ?>]" value="1" aria-label="<?= e(__('oe_remove')) ?>" <?= count($activeItems) < 2 ? 'disabled' : '' ?>></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                    <button class="btn btn-sm btn-brand"><i class="bi bi-check2"></i> <?= e(__('oe_save_items')) ?></button>
+                </form>
+            </div>
+            <?php endif; ?>
             <div class="table-responsive">
                 <table class="table align-middle mb-0 small">
                     <thead class="table-light"><tr><th><?= e(__('product')) ?></th><th class="d-none d-md-table-cell"><?= e(__('seller')) ?></th><th class="text-end"><?= e(__('price')) ?></th><th class="text-center"><?= e(__('quantity')) ?></th><th class="text-end"><?= e(__('total')) ?></th></tr></thead>
@@ -147,9 +183,61 @@ $rxColor = ['pending' => 'warning', 'approved' => 'success', 'rejected' => 'dang
             </div>
         </div>
 
-        <?php if ($refunds): ?>
+        <?php if ($refunds || $canRefund): ?>
             <div class="card border-0 shadow-sm mb-3" id="returns">
-                <div class="card-header bg-white"><i class="bi bi-arrow-counterclockwise"></i> <?= e(__('returns_refunds')) ?></div>
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span><i class="bi bi-arrow-counterclockwise"></i> <?= e(__('returns_refunds')) ?></span>
+                    <?php if ($canRefund): ?>
+                        <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#refundForm" aria-expanded="false" aria-controls="refundForm">
+                            <i class="bi bi-cash-coin"></i> <?= e(__('refund_money')) ?>
+                        </button>
+                    <?php endif; ?>
+                </div>
+                <?php if ($canRefund): ?>
+                    <div class="collapse<?= $o['status'] === 'returned' && !$refunds ? ' show' : '' ?>" id="refundForm">
+                        <form method="post" action="<?= e(url('admin/orders/' . $id . '/refund')) ?>" class="card-body border-bottom bg-light" data-refund-form>
+                            <?= csrf_field() ?>
+                            <p class="small text-muted mb-2"><?= e(__('refund_form_help', ['amount' => money($refundable)])) ?></p>
+                            <div class="row g-2">
+                                <div class="col-sm-4">
+                                    <label class="form-label small mb-1" for="rfAmount"><?= e(__('amount')) ?> *</label>
+                                    <input type="number" class="form-control form-control-sm" id="rfAmount" name="amount" step="0.01" min="0.01" max="<?= e(number_format($refundable, 2, '.', '')) ?>" value="<?= e(number_format($refundable, 2, '.', '')) ?>" required>
+                                </div>
+                                <div class="col-sm-4">
+                                    <label class="form-label small mb-1" for="rfMethod"><?= e(__('refund_method')) ?> *</label>
+                                    <select class="form-select form-select-sm" id="rfMethod" name="method">
+                                        <?php foreach (array_merge(Order::REFUND_METHODS, ['original']) as $m): ?>
+                                            <option value="<?= e($m) ?>"<?= $m === ($o['payment_method'] === 'cod' ? 'bkash' : (in_array($o['payment_method'], Order::REFUND_METHODS, true) ? $o['payment_method'] : 'original')) ? ' selected' : '' ?>><?= e(__('rm_' . $m)) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-sm-4">
+                                    <label class="form-label small mb-1" for="rfAccount"><?= e(__('refund_account')) ?></label>
+                                    <input class="form-control form-control-sm" id="rfAccount" name="account_details" maxlength="255" placeholder="<?= e(__('refund_account_ph')) ?>" value="<?= e($o['shipping_phone'] ?? '') ?>">
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label small mb-1" for="rfReason"><?= e(__('refund_reason')) ?> *</label>
+                                    <input class="form-control form-control-sm" id="rfReason" name="reason" maxlength="500" required value="<?= e($o['status'] === 'returned' ? __('refund_returned_order') : '') ?>">
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-check small">
+                                        <input class="form-check-input" type="checkbox" name="sent_now" value="1" id="rfSent" data-bs-toggle="collapse" data-bs-target="#rfRefBox">
+                                        <label class="form-check-label" for="rfSent"><?= e(__('refund_sent_now')) ?></label>
+                                    </div>
+                                    <div class="collapse mt-1" id="rfRefBox">
+                                        <label class="form-label small mb-1" for="rfRef"><?= e(__('refund_reference')) ?> *</label>
+                                        <input class="form-control form-control-sm" id="rfRef" name="reference_no" maxlength="100">
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <button class="btn btn-primary btn-sm"><i class="bi bi-check2"></i> <?= e(__('refund_save')) ?></button>
+                                    <span class="small text-muted ms-2"><?= e(__('refund_save_help')) ?></span>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                <?php endif; ?>
+                <?php if ($refunds): ?>
                 <div class="table-responsive">
                     <table class="table align-middle mb-0 small">
                         <thead class="table-light"><tr><th>No</th><th><?= e(__('product')) ?></th><th class="text-center"><?= e(__('quantity')) ?></th><th class="text-end"><?= e(__('amount')) ?></th><th><?= e(__('refund_method')) ?></th><th><?= e(__('status')) ?></th></tr></thead>
@@ -167,6 +255,7 @@ $rxColor = ['pending' => 'warning', 'approved' => 'success', 'rejected' => 'dang
                         </tbody>
                     </table>
                 </div>
+                <?php endif; ?>
                 <?php if (can('refunds.approve') && ($openReturns || $approvedRefunds)): ?>
                     <div class="card-body border-top">
                         <?php if ($openReturns): ?>
@@ -244,7 +333,34 @@ $rxColor = ['pending' => 'warning', 'approved' => 'success', 'rejected' => 'dang
         <?php endif; ?>
 
         <div class="card border-0 shadow-sm mb-3">
-            <div class="card-header bg-white"><?= e(__('customer')) ?></div>
+            <div class="card-header bg-white d-flex justify-content-between align-items-center"><span><?= e(__('customer')) ?></span>
+                <?php if ($canEditOrder): ?>
+                    <?php if ($detailsBlock === null): ?>
+                        <button class="btn btn-sm btn-outline-primary py-0" type="button" data-bs-toggle="collapse" data-bs-target="#edit-details" aria-expanded="false"><i class="bi bi-pencil"></i> <?= e(__('edit')) ?></button>
+                    <?php else: ?>
+                        <span class="small text-muted" title="<?= e($detailsBlock) ?>"><i class="bi bi-lock"></i></span>
+                    <?php endif; ?>
+                <?php endif; ?>
+            </div>
+            <?php if ($canEditOrder && $detailsBlock === null): ?>
+            <div class="collapse border-bottom" id="edit-details">
+                <form method="post" action="<?= e(url('admin/orders/' . $id . '/details')) ?>" class="p-3 bg-light small">
+                    <?= csrf_field() ?>
+                    <div class="fw-semibold mb-1"><?= e(__('customer')) ?></div>
+                    <input class="form-control form-control-sm mb-1" name="customer_name" value="<?= e($o['customer_name']) ?>" maxlength="150" required placeholder="<?= e(__('name')) ?>" aria-label="<?= e(__('name')) ?>">
+                    <input class="form-control form-control-sm mb-1" name="customer_phone" value="<?= e($o['customer_phone']) ?>" inputmode="tel" required placeholder="01XXXXXXXXX" aria-label="<?= e(__('phone')) ?>">
+                    <input class="form-control form-control-sm mb-2" type="email" name="customer_email" value="<?= e((string) $o['customer_email']) ?>" maxlength="191" placeholder="<?= e(__('email')) ?>" aria-label="<?= e(__('email')) ?>">
+                    <div class="fw-semibold mb-1"><?= e(__('ship_to')) ?></div>
+                    <input class="form-control form-control-sm mb-1" name="shipping_name" value="<?= e($o['shipping_name']) ?>" maxlength="150" required placeholder="<?= e(__('name')) ?>" aria-label="<?= e(__('ship_to')) ?> <?= e(__('name')) ?>">
+                    <input class="form-control form-control-sm mb-1" name="shipping_phone" value="<?= e($o['shipping_phone']) ?>" inputmode="tel" required placeholder="01XXXXXXXXX" aria-label="<?= e(__('ship_to')) ?> <?= e(__('phone')) ?>">
+                    <textarea class="form-control form-control-sm mb-1" name="shipping_address" rows="2" maxlength="500" required aria-label="<?= e(__('address')) ?>"><?= e($o['shipping_address']) ?></textarea>
+                    <input class="form-control form-control-sm mb-1" name="postcode" value="<?= e((string) $o['postcode']) ?>" maxlength="10" placeholder="<?= e(__('postcode')) ?>" aria-label="<?= e(__('postcode')) ?>">
+                    <textarea class="form-control form-control-sm mb-2" name="customer_note" rows="2" maxlength="500" placeholder="<?= e(__('order_note')) ?>" aria-label="<?= e(__('order_note')) ?>"><?= e((string) $o['customer_note']) ?></textarea>
+                    <div class="text-muted mb-2" style="font-size:.75rem"><?= e(__('oe_area_note')) ?></div>
+                    <button class="btn btn-sm btn-brand"><i class="bi bi-check2"></i> <?= e(__('save')) ?></button>
+                </form>
+            </div>
+            <?php endif; ?>
             <div class="card-body small">
                 <b><?= e($o['customer_name']) ?></b><br><?= e($o['customer_phone']) ?><?= $o['customer_email'] ? '<br>' . e($o['customer_email']) : '' ?>
                 <?php if ($customer): ?>
@@ -277,5 +393,23 @@ $rxColor = ['pending' => 'warning', 'approved' => 'success', 'rejected' => 'dang
                 <?php endforeach; ?>
             </ul>
         </div>
+        <?php if (can('orders.delete')): $delBlock = OrderEdit::deleteBlock($o); ?>
+        <div class="card border-danger mb-3 small" id="delete">
+            <div class="card-header bg-white text-danger fw-semibold"><i class="bi bi-trash"></i> <?= e(__('oe_delete')) ?></div>
+            <div class="card-body">
+                <?php if ($delBlock !== null): ?>
+                    <div class="text-muted"><i class="bi bi-lock"></i> <?= e($delBlock) ?></div>
+                <?php else: ?>
+                    <p class="mb-2"><?= e(__('oe_delete_help')) ?></p>
+                    <form method="post" action="<?= e(url('admin/orders/' . $id . '/delete')) ?>">
+                        <?= csrf_field() ?>
+                        <label class="form-label mb-1" for="confirmNo"><?= e(__('oe_type_no', ['no' => $o['order_no']])) ?></label>
+                        <input class="form-control form-control-sm mb-2 font-monospace" id="confirmNo" name="confirm_no" autocomplete="off" required>
+                        <button class="btn btn-danger btn-sm" data-confirm-click="<?= e(__('oe_delete_confirm')) ?>"><i class="bi bi-trash"></i> <?= e(__('oe_delete')) ?></button>
+                    </form>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php endif; ?>
     </div>
 </div>

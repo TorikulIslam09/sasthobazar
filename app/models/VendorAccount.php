@@ -71,7 +71,7 @@ final class VendorAccount
     public static function register(array $in, array $files, int $locationId): int
     {
         $auto = (bool) setting('vendor_auto_approve', false);
-        return self::db()->transaction(static function (Database $db) use ($in, $files, $locationId, $auto): int {
+        $vendorId = self::db()->transaction(static function (Database $db) use ($in, $files, $locationId, $auto): int {
             $roleId = $db->fetchColumn("SELECT id FROM roles WHERE slug = 'vendor'");
             $userId = $db->insert('users', [
                 'role_id'       => $roleId ? (int) $roleId : null,
@@ -117,6 +117,23 @@ final class VendorAccount
             Audit::log('vendors.register', 'vendors', $vendorId, null, ['shop_name' => $in['shop_name'], 'status' => $auto ? 'approved' : 'pending'], $userId);
             return $vendorId;
         });
+        self::welcome($vendorId);
+        return $vendorId;
+    }
+
+    /** Welcome email / SMS to a new seller (text: Settings → Email templates). */
+    public static function welcome(int $vendorId): void
+    {
+        try {
+            $v = self::db()->fetch('SELECT * FROM vendors WHERE id = :id', ['id' => $vendorId]);
+            if (!$v) {
+                return;
+            }
+            Notifier::withContext(['shop_name' => (string) $v['shop_name'], 'phone' => (string) $v['phone'], 'status' => __('vs_' . $v['status'])],
+                static fn() => Notifier::user((int) $v['user_id'], 'welcome_vendor', __('welcome_vendor_title', ['shop' => __('app_name')]), null, url('vendor-panel')));
+        } catch (Throwable $e) {
+            error_log('[vendor welcome email] ' . $e->getMessage());
+        }
     }
 
     /**
@@ -157,7 +174,8 @@ final class VendorAccount
             Audit::log('vendors.' . $action, 'vendors', $vendorId, ['status' => $from], ['status' => $to, 'reason' => $reason]);
             return $db->fetch('SELECT * FROM vendors WHERE id = :id', ['id' => $vendorId]);
         });
-        Notification::send((int) $v['user_id'], 'vendor', __('notif_vendor_' . $v['status']), $reason, url('vendor-panel'), 'vendor_status');
+        Notifier::withContext(['shop_name' => (string) $v['shop_name'], 'status' => __('vs_' . $v['status'])],
+            static fn() => Notification::send((int) $v['user_id'], 'vendor', __('notif_vendor_' . $v['status']), $reason, url('vendor-panel'), 'vendor_status'));
         return $v;
     }
 

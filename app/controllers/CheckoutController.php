@@ -69,7 +69,7 @@ class CheckoutController extends Controller
         if ($selected === 'new') {
             $district = (int) ($old['district_id'] ?? 0);
         }
-        $methods = Order::enabledMethods();
+        $methods = Order::enabledMethods($cart);
         $method = in_array($old['payment_method'] ?? '', $methods, true) ? $old['payment_method'] : ($methods[0] ?? 'cod');
         $code = Cart::couponCode();
         $coupon = $code ? Coupon::findByCode($code) : null;
@@ -80,6 +80,7 @@ class CheckoutController extends Controller
         $_SESSION['checkout_token'] = bin2hex(random_bytes(16));
         $this->view('shop/checkout', [
             'title'         => __('checkout'),
+            'trackEvent'    => SiteCode::event('InitiateCheckout', 'begin_checkout', (float) $cart['subtotal'], array_map(static fn($l) => ['id' => (int) $l['product_id'], 'name' => (string) $l['name'], 'price' => (float) $l['unit_price'], 'qty' => (int) $l['quantity']], $cart['lines'])),
             'cart'          => $cart,
             'totals'        => Order::totals($cart, $option === 'pickup' ? null : ($district ?: null), $method, $coupon, $uid, $option, self::guestIdentity($contact, (string) ($old['phone'] ?? ''))),
             'option'        => $option,
@@ -96,7 +97,7 @@ class CheckoutController extends Controller
             'token'         => $_SESSION['checkout_token'],
             'guest'         => $who['guest'] ? [
                 'contact'     => $contact,
-                'otp'         => Guest::otpRequired(),
+                'otp'         => Guest::otpRequired($contact['type']),
                 'verified'    => Guest::isVerified($contact['type'], $contact['value']),
                 'channel'     => $contact['type'] === 'phone' ? 'sms' : 'email',
             ] : null,
@@ -252,7 +253,7 @@ class CheckoutController extends Controller
                     $guestEmail = strtolower(trim((string) $in['email']));
                 }
             }
-            if (Guest::otpRequired() && !Guest::isVerified($contact['type'], $contact['value'])) {
+            if (Guest::otpRequired($contact['type']) && !Guest::isVerified($contact['type'], $contact['value'])) {
                 $errors['otp'] = __($contact['type'] === 'phone' ? 'otp_verify_phone_first' : 'otp_verify_email_first');
             }
         }
@@ -311,7 +312,9 @@ class CheckoutController extends Controller
 
         // ---- payment ----
         $method = (string) ($in['payment_method'] ?? '');
-        if (!in_array($method, Order::enabledMethods(), true)) {
+        if ($method === 'cod' && $cart['no_cod']) {
+            $errors['payment_method'] = __('cod_not_for_items', ['items' => implode(', ', $cart['no_cod'])]);
+        } elseif (!in_array($method, Order::enabledMethods($cart), true)) {
             $errors['payment_method'] = __('pay_method_unavailable');
         }
         $payment = ['method' => $method];

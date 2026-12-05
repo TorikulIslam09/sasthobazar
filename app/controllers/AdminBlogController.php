@@ -125,6 +125,8 @@ class AdminBlogController extends Controller
             'status'           => 'required|in:draft,published',
             'meta_title'       => 'max:255',
             'meta_description' => 'max:500',
+            'meta_title_bn' => 'max:255',
+            'meta_description_bn' => 'max:500',
         ]);
         if (!isset($errors['slug']) && !preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/', $in['slug'])) {
             $errors['slug'] = __('v_slug_simple');
@@ -172,6 +174,8 @@ class AdminBlogController extends Controller
             'published_at'     => $published,
             'meta_title'       => $nul('meta_title'),
             'meta_description' => $nul('meta_description'),
+            'meta_title_bn'       => $nul('meta_title_bn'),
+            'meta_description_bn' => $nul('meta_description_bn'),
         ], $files ? Upload::storeImage($files[0], 'blog') : null];
     }
 }

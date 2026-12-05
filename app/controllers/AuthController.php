@@ -132,6 +132,9 @@ class AuthController extends Controller
 
     private function doLogout(string $panel): void
     {
+        if (($back = Auth::stopViewAs()) !== null) { // "log out" while viewing as someone = back to the admin
+            redirect($back);
+        }
         Auth::logout();
         flash('success', __('logged_out'));
         // "switch account" from the wrong-panel page: go to that panel's login (only our own login pages)

@@ -46,6 +46,13 @@ class Storefront
     private static function priceExpr(): string
     {
         $base = self::BASE_PRICE;
+        return 'LEAST(' . self::flashPriceExpr() . ', ' . Promo::priceSql($base) . ')'; // the cheaper of flash sale and running offer
+    }
+
+    /** Price with only the flash sale applied (no Offers-module offer). */
+    private static function flashPriceExpr(): string
+    {
+        $base = self::BASE_PRICE;
         return "LEAST(COALESCE(fi.sale_price, {$base}), {$base})";
     }
 
@@ -89,9 +96,12 @@ class Storefront
                     (SELECT pi.path FROM product_images pi WHERE pi.product_id = p.id
                       ORDER BY pi.is_primary DESC, pi.sort_order, pi.id LIMIT 1) AS image,
                     {$price} AS eff_price,
+                    " . self::flashPriceExpr() . " AS flash_price,
                     {$mrp} AS eff_mrp,
                     (fi.sale_price IS NOT NULL AND fi.sale_price < {$base}) AS is_flash,
-                    CASE WHEN {$mrp} > 0 THEN ({$mrp} - {$price}) / {$mrp} ELSE 0 END AS off_ratio";
+                    CASE WHEN {$mrp} > 0 THEN ({$mrp} - {$price}) / {$mrp} ELSE 0 END AS off_ratio,
+                    CASE WHEN p.has_variants = 1 THEN (SELECT MAX((GREATEST(COALESCE(v3.mrp, v3.price), v3.price) - v3.price) / GREATEST(COALESCE(v3.mrp, v3.price), v3.price))
+                        FROM product_variants v3 WHERE v3.product_id = p.id AND v3.is_active = 1 AND v3.price > 0) ELSE 0 END AS var_off_ratio";
     }
 
     /** Search words (max 6), each 1-50 chars. */
@@ -113,10 +123,11 @@ class Storefront
     /**
      * WHERE clause for the filters.
      * $f keys: q, category_ids[], brand_ids[], vendor_ids[] (0 = sold by SasthoBazar), min_price, max_price,
-     *          in_stock, featured, discounted, flash_sale (id), ids[], exclude_ids[], generic [name, strength]
+     *          in_stock, featured, discounted, flash_sale (id), ids[], exclude_ids[], generic [name, strength],
+     *          min_off (discount %), forms[] (dosage form), pick_category_ids[] (filter-panel categories)
      * $skip:   filter keys to ignore (used for facet counts)
      */
-    private static function where(array $f, array $skip = []): array
+    private static function where(array $f, array $skip = [], bool $visible = true): array
     {
         $w = [self::visibleSql()];
         $params = [];
@@ -190,6 +201,42 @@ class Storefront
             $w[] = "{$price} <= :{$k}";
             $params[$k] = (string) (float) $f['max_price'];
         }
+        if ($use('min_off')) { // discount of at least N % off the MRP
+            $k = self::p();
+            $w[] = "{$price} <= " . self::MRP . " * (1 - :{$k} / 100)";
+            $params[$k] = (string) max(1, min(95, (int) $f['min_off']));
+            $w[] = $price . ' < ' . self::MRP;
+        }
+        if ($use('forms')) { // dosage form / product form (Tablet, Syrup, Cream…)
+            $in = [];
+            foreach (array_slice((array) $f['forms'], 0, 30) as $form) {
+                $k = self::p();
+                $in[] = ':' . $k;
+                $params[$k] = mb_substr((string) $form, 0, 100);
+            }
+            $w[] = $in ? 'p.dosage_form IN (' . implode(',', $in) . ')' : '0';
+        }
+        if ($use('pick_category_ids')) { // categories ticked in the filter panel (inside the page's own scope), with their sub-categories
+            $in = [];
+            $tree = [];
+            foreach (array_slice(array_map('intval', (array) $f['pick_category_ids']), 0, 300) as $id) {
+                $tree = array_merge($tree, Category::descendantIds($id));
+            }
+            foreach (array_slice(array_values(array_unique($tree)), 0, 500) as $id) {
+                $k = self::p();
+                $in[] = ':' . $k;
+                $params[$k] = $id;
+            }
+            $w[] = $in ? 'p.category_id IN (' . implode(',', $in) . ')' : '0';
+        }
+        if ($use('product_type') && ProductType::exists((string) $f['product_type'])) {
+            $k = self::p();
+            $w[] = "p.product_type = :{$k}";
+            $params[$k] = $f['product_type'];
+        }
+        if (isset($f['rx']) && !in_array('rx', $skip, true) && in_array($f['rx'], [0, 1], true)) { // 1 = prescription only, 0 = OTC only
+            $w[] = 'p.requires_prescription = ' . (int) $f['rx'];
+        }
         if ($use('in_stock')) {
             $w[] = '(p.track_stock = 0 OR p.stock_qty > 0)';
         }
@@ -214,6 +261,54 @@ class Storefront
                 $w[] = "p.strength = :{$k2}";
                 $params[$k2] = $strength;
             }
+        }
+        // ---- product query builder (page builder "Products" widget) ----
+        if ($use('source_type') && in_array($f['source_type'], ['own', 'external'], true)) {
+            $w[] = "p.source_type = '" . $f['source_type'] . "'";
+        }
+        foreach (['min_mrp' => '>=', 'max_mrp' => '<='] as $key => $op) { // regular price (MRP)
+            if ($use($key)) {
+                $k = self::p();
+                $w[] = self::MRP . " {$op} :{$k}";
+                $params[$k] = (string) (float) $f[$key];
+            }
+        }
+        foreach (['created_from' => '>=', 'created_to' => '<='] as $key => $op) {
+            if ($use($key) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $f[$key])) {
+                $k = self::p();
+                $w[] = "p.created_at {$op} :{$k}";
+                $params[$k] = $f[$key] . ($op === '>=' ? ' 00:00:00' : ' 23:59:59');
+            }
+        }
+        if ($use('new_days')) { // new arrival: added in the last N days
+            $w[] = 'p.created_at >= NOW() - INTERVAL ' . max(1, min(365, (int) $f['new_days'])) . ' DAY';
+        }
+        if ($use('best_selling')) {
+            $w[] = 'p.sold_count > 0';
+        }
+        if ($use('deal')) { // today's deals: cheaper than the regular price now, or covered by a running offer
+            $w[] = '(' . $price . ' < ' . self::MRP . ' OR ' . Promo::coverSql() . ')';
+        }
+        if ($use('in_offer')) { // offer products: in a running offer / campaign or flash sale
+            $w[] = '(fi.id IS NOT NULL OR ' . Promo::coverSql() . ')';
+        }
+        if ($use('any_of')) { // "match ANY condition": each entry is a small filter, joined with OR
+            $or = [];
+            foreach (array_slice((array) $f['any_of'], 0, 20) as $sub) {
+                if (is_array($sub) && $sub && !isset($sub['any_of'])) {
+                    [$sw, $sp] = self::where($sub, [], false);
+                    if ($sw !== '') {
+                        $or[] = '(' . $sw . ')';
+                        $params += $sp;
+                    }
+                }
+            }
+            if ($or) {
+                $w[] = '(' . implode(' OR ', $or) . ')';
+            }
+        }
+        if (!$visible) {
+            array_shift($w);
         }
         return [implode(' AND ', $w), $params];
     }
@@ -266,14 +361,15 @@ class Storefront
     public static function applyOffers(array $rows): array
     {
         $act = Promo::active();
-        if (!$act['price'] && !$act['bogo']) {
+        if (!$act['price'] && !$act['bogo'] && !$act['free_shipping']) {
             return $rows;
         }
         foreach ($rows as &$r) {
             $base = (float) $r['base_price'];
             $r['offer_label'] = $r['bogo_label'] = null;
+            $r['ship_label'] = ($fs = Promo::freeShipFor($r)) ? Promo::label($fs) : null; // free-delivery offer on this product
             $best = Promo::bestPrice($r, $base);
-            if ($best && $best['price'] < (float) $r['eff_price']) {
+            if ($best && $best['price'] < (float) ($r['flash_price'] ?? $r['eff_price'])) { // eff_price already has the offer (SQL); label it
                 $mrp = (float) $r['eff_mrp'];
                 $r['eff_price'] = $best['price'];
                 $r['is_flash'] = 0;
@@ -297,6 +393,28 @@ class Storefront
             'SELECT b.id, b.name, b.name_bn, b.slug, COUNT(*) AS n ' . self::from()
             . " WHERE {$where} AND b.id IS NOT NULL AND b.is_active = 1
                 GROUP BY b.id, b.name, b.name_bn, b.slug ORDER BY n DESC, b.name LIMIT 60",
+            $params
+        );
+    }
+
+    /** Categories of the products for the current filters (ignoring the category checkboxes), with counts. */
+    public static function categoryFacet(array $f): array
+    {
+        [$where, $params] = self::where($f, ['pick_category_ids']);
+        return self::db()->fetchAll(
+            'SELECT c.id, c.name_en, c.name_bn, c.slug, COUNT(*) AS n ' . self::from()
+            . " WHERE {$where} AND c.id IS NOT NULL GROUP BY c.id, c.name_en, c.name_bn, c.slug ORDER BY n DESC, c.name_en LIMIT 60",
+            $params
+        );
+    }
+
+    /** Product forms (Tablet, Syrup, Cream…) for the current filters (ignoring the form filter), with counts. */
+    public static function formFacet(array $f): array
+    {
+        [$where, $params] = self::where($f, ['forms']);
+        return self::db()->fetchAll(
+            'SELECT p.dosage_form AS form, COUNT(*) AS n ' . self::from()
+            . " WHERE {$where} AND p.dosage_form IS NOT NULL AND p.dosage_form <> '' GROUP BY p.dosage_form ORDER BY n DESC, p.dosage_form LIMIT 60",
             $params
         );
     }
@@ -345,6 +463,11 @@ class Storefront
     /** Active banners for a position, in the current language. */
     public static function banners(string $position = 'home_slider', int $limit = 8): array
     {
+        // a named slider chosen as the home / store main slider wins (Banners → Sliders → "Main slider of")
+        $main = ['home_slider' => 'home', 'store_slider' => 'store'][$position] ?? null;
+        if ($main && ($sid = Slider::mainFor($main)) && ($slides = Slider::liveSlides($sid, max($limit, 12)))) {
+            return $slides;
+        }
         return self::db()->fetchAll(
             "SELECT * FROM banners
               WHERE position = :pos AND is_active = 1 AND lang IN ('all', :lang)
@@ -389,6 +512,35 @@ class Storefront
         );
     }
 
+    /** Visible products per category (direct, not rolled up): [category_id => count]. */
+    public static function categoryCounts(): array
+    {
+        $rows = self::db()->fetchAll(
+            'SELECT p.category_id AS id, COUNT(*) AS n
+               FROM products p
+               JOIN categories c ON c.id = p.category_id
+          LEFT JOIN vendors v    ON v.id = p.vendor_id
+              WHERE ' . self::visibleSql() . '
+           GROUP BY p.category_id'
+        );
+        return array_map('intval', array_column($rows, 'n', 'id'));
+    }
+
+    /** Active brands with visible products, for the "all brands" page. */
+    public static function allBrands(): array
+    {
+        return self::db()->fetchAll(
+            'SELECT b.id, b.name, b.name_bn, b.slug, b.logo, b.is_featured, COUNT(p.id) AS n
+               FROM brands b
+               JOIN products p ON p.brand_id = b.id
+          LEFT JOIN categories c ON c.id = p.category_id
+          LEFT JOIN vendors v    ON v.id = p.vendor_id
+              WHERE b.is_active = 1 AND ' . self::visibleSql() . '
+           GROUP BY b.id, b.name, b.name_bn, b.slug, b.logo, b.is_featured
+           ORDER BY b.name'
+        );
+    }
+
     /** Top-level active categories with image/icon for the home grid. */
     public static function homeCategories(int $limit = 16): array
     {
@@ -401,7 +553,8 @@ class Storefront
     /* ---------------- Product page ---------------- */
 
     /** Visible product by slug with brand / vendor / category columns, or null. */
-    public static function productBySlug(string $slug): ?array
+    /** $any = staff preview: also drafts / pending / inactive / trashed products (never shown to customers). */
+    public static function productBySlug(string $slug, bool $any = false): ?array
     {
         return self::db()->fetch(
             'SELECT p.*, b.name AS brand_name, b.name_bn AS brand_name_bn, b.slug AS brand_slug,
@@ -411,7 +564,7 @@ class Storefront
           LEFT JOIN categories c ON c.id = p.category_id
           LEFT JOIN brands b     ON b.id = p.brand_id
           LEFT JOIN vendors v    ON v.id = p.vendor_id
-              WHERE p.slug = :s AND ' . self::visibleSql() . ' LIMIT 1',
+              WHERE p.slug = :s AND ' . ($any ? '1 = 1' : self::visibleSql()) . ' LIMIT 1',
             ['s' => $slug]
         );
     }
@@ -492,7 +645,7 @@ class Storefront
             'price' => $price,
             'mrp'   => $mrp,
             'base'  => $base,
-            'off'   => $mrp > 0 ? (int) floor(($mrp - $price) / $mrp * 100) : 0,
+            'off'   => $mrp > 0 ? self::pct(($mrp - $price) / $mrp) : 0,
             'flash' => ($promo['type'] ?? '') === 'flash' ? $f : null,
             'offer' => $offer,
             'promo' => $promo,
@@ -537,7 +690,19 @@ class Storefront
     /** Discount percent for a card row. */
     public static function offPercent(array $p): int
     {
-        return (int) floor(((float) ($p['off_ratio'] ?? 0)) * 100);
+        return self::pct((float) ($p['off_ratio'] ?? 0));
+    }
+
+    /** Biggest sale-price discount among a product's other variants (the card shows "up to X%" when the default variant has none). */
+    public static function variantOffPercent(array $p): int
+    {
+        return self::pct((float) ($p['var_off_ratio'] ?? 0));
+    }
+
+    /** 0.03 -> 3 (rounded first, so float noise like 0.0299999 does not turn 3% into 2%). */
+    private static function pct(float $ratio): int
+    {
+        return max(0, (int) floor(round($ratio * 100, 4)));
     }
 
     public static function inStock(array $p): bool
