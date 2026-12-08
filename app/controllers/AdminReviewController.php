@@ -20,9 +20,9 @@ class AdminReviewController extends Controller
             $p['ra'] = $rating;
         }
         if ($q !== '') {
-            $where[] = '(pr.name_en LIKE :q1 OR r.comment LIKE :q2 OR r.title LIKE :q3 OR u.name LIKE :q4 OR u.phone LIKE :q5)';
+            $where[] = '(pr.name_en LIKE :q1 OR r.comment LIKE :q2 OR r.title LIKE :q3 OR u.name LIKE :q4 OR u.phone LIKE :q5 OR r.guest_name LIKE :q6 OR r.guest_phone LIKE :q7)';
             $like = '%' . addcslashes($q, '%_\\') . '%';
-            $p += ['q1' => $like, 'q2' => $like, 'q3' => $like, 'q4' => $like, 'q5' => $like];
+            $p += ['q1' => $like, 'q2' => $like, 'q3' => $like, 'q4' => $like, 'q5' => $like, 'q6' => $like, 'q7' => $like];
         }
         $w = implode(' AND ', $where);
         $from = 'FROM reviews r JOIN products pr ON pr.id = r.product_id LEFT JOIN users u ON u.id = r.user_id LEFT JOIN vendors v ON v.id = r.vendor_id';
@@ -34,7 +34,7 @@ class AdminReviewController extends Controller
             'q'       => $q,
             'counts'  => array_column($this->db->fetchAll('SELECT status, COUNT(*) AS n FROM reviews GROUP BY status'), 'n', 'status'),
             'reviews' => $this->db->fetchAll(
-                "SELECT r.*, pr.name_en AS product_name, pr.slug AS product_slug, u.name AS customer_name, u.phone AS customer_phone, v.shop_name
+                "SELECT r.*, pr.name_en AS product_name, pr.slug AS product_slug, COALESCE(u.name, r.guest_name) AS customer_name, COALESCE(u.phone, r.guest_phone) AS customer_phone, v.shop_name
                  {$from} WHERE {$w} ORDER BY r.status = 'pending' DESC, r.id DESC LIMIT {$pager->perPage} OFFSET {$pager->offset()}",
                 $p
             ),

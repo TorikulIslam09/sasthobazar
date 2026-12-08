@@ -28,6 +28,9 @@ if (isset($groups['content']['banners'])) {
     }
     $groups['content'] = $withPop;
 }
+// Data export & import centre: every module's data in one place (each data set checks its own permission)
+$sysGroup = isset($groups['system']) ? 'system' : (string) array_key_last($groups);
+$groups[$sysGroup]['data_exchange'] = ['group' => $sysGroup, 'bn' => 'ডেটা এক্সপোর্ট ও ইমপোর্ট', 'en' => 'Data Export & Import', 'icon' => 'bi-arrow-down-up', 'url' => 'admin/data'];
 $badges = AdminNav::badges();
 $isActive = static function (?string $url) use ($current): bool {
     if ($url === null) {

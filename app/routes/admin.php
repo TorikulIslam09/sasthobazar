@@ -53,6 +53,9 @@ $router->group(['guard' => 'admin'], function (Router $r) {
     $r->group(['prefix' => '/categories'], function (Router $r) {
         $r->get('/', 'AdminCategoryController@index', ['permission' => 'categories.view']);
         $r->get('/export', 'AdminCategoryController@export', ['permission' => 'categories.export']);
+        $r->get('/import', 'AdminListImportController@form', ['permission' => 'categories.create|categories.edit']); // CSV import (same file as the export)
+        $r->post('/import', 'AdminListImportController@import', ['permission' => 'categories.create|categories.edit']);
+        $r->get('/import/template', 'AdminListImportController@template', ['permission' => 'categories.create|categories.edit']);
         $r->get('/requests', 'AdminCategoryRequestController@index', ['permission' => 'categories.view']);
         $r->post('/requests/{id:\d+}', 'AdminCategoryRequestController@decide', ['permission' => 'categories.create']);
         $r->get('/create', 'AdminCategoryController@create', ['permission' => 'categories.create']);
@@ -80,6 +83,9 @@ $router->group(['guard' => 'admin'], function (Router $r) {
     $r->group(['prefix' => '/brands'], function (Router $r) {
         $r->get('/', 'AdminBrandController@index', ['permission' => 'brands.view']);
         $r->get('/export', 'AdminBrandController@export', ['permission' => 'brands.export']);
+        $r->get('/import', 'AdminListImportController@form', ['permission' => 'brands.create|brands.edit']); // CSV import (same file as the export)
+        $r->post('/import', 'AdminListImportController@import', ['permission' => 'brands.create|brands.edit']);
+        $r->get('/import/template', 'AdminListImportController@template', ['permission' => 'brands.create|brands.edit']);
         $r->get('/create', 'AdminBrandController@create', ['permission' => 'brands.create']);
         $r->post('/', 'AdminBrandController@store', ['permission' => 'brands.create']);
         $r->get('/{id:\d+}/edit', 'AdminBrandController@edit', ['permission' => 'brands.edit']);
@@ -137,6 +143,9 @@ $router->group(['guard' => 'admin'], function (Router $r) {
     $r->group(['prefix' => '/suppliers'], function (Router $r) {
         $r->get('/', 'AdminSupplierController@index', ['permission' => 'suppliers.view']);
         $r->get('/export', 'AdminSupplierController@export', ['permission' => 'suppliers.export']);
+        $r->get('/import', 'AdminListImportController@form', ['permission' => 'suppliers.create|suppliers.edit']); // CSV import (same file as the export)
+        $r->post('/import', 'AdminListImportController@import', ['permission' => 'suppliers.create|suppliers.edit']);
+        $r->get('/import/template', 'AdminListImportController@template', ['permission' => 'suppliers.create|suppliers.edit']);
         $r->get('/create', 'AdminSupplierController@create', ['permission' => 'suppliers.create']);
         $r->post('/', 'AdminSupplierController@store', ['permission' => 'suppliers.create']);
         $r->get('/{id:\d+}/edit', 'AdminSupplierController@edit', ['permission' => 'suppliers.edit']);
@@ -243,6 +252,12 @@ $router->group(['guard' => 'admin'], function (Router $r) {
         $r->post('/{id:\d+}/toggle', 'AdminBannerController@toggle', ['permission' => 'banners.edit']);
         $r->post('/{id:\d+}/delete', 'AdminBannerController@destroy', ['permission' => 'banners.delete']);
     });
+    // Data export & import centre: every module's data as CSV (DataExchange registry; permissions are checked per data set)
+    $r->get('/data', 'AdminDataController@index');
+    $r->get('/data/{key:[a-z_]+}/export', 'AdminDataController@export');
+    $r->get('/data/{key:[a-z_]+}/import', 'AdminDataController@importForm');
+    $r->post('/data/{key:[a-z_]+}/import', 'AdminDataController@import');
+    $r->get('/data/{key:[a-z_]+}/template', 'AdminDataController@template');
     // Popups: promotional / banner popups and age verification (banners.* permissions)
     $r->group(['prefix' => '/popups'], function (Router $r) {
         $r->get('/', 'AdminPopupController@index', ['permission' => 'banners.view']);

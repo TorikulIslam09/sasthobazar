@@ -79,11 +79,11 @@ if (!empty($progress) && (int) ($progress[0] ?? 0) > 0) {
         <small class="sb-pc-stock <?= $inStock ? 'in' : 'out' ?>"><i class="bi <?= $inStock ? 'bi-check2-circle' : 'bi-x-circle' ?>"></i> <?= e(__($inStock ? 'in_stock' : 'out_of_stock')) ?></small>
         <?php if ($inStock && !(int) $p['has_variants']): ?>
             <button type="button" class="sb-pc-btn" data-add-cart="<?= (int) $p['id'] ?>" aria-label="<?= e(__('add_to_cart')) ?>: <?= e($name) ?>"
-                    data-txt-added="<?= e(__('card_added')) ?>" data-txt-in="<?= e(__('card_in_cart_n')) ?>"><?= $inCart ? '<i class="bi bi-check2"></i> ' . e(__('card_in_cart_n', ['n' => num($inCart)])) : e(__('card_buy')) ?></button>
+                    data-txt-added="<?= e(__('card_added')) ?>" data-txt-in="<?= e(__('card_in_cart_n')) ?>"><?= $inCart ? '<i class="bi bi-cart-check-fill"></i> ' . e(__('card_in_cart_n', ['n' => num($inCart)])) : '<i class="bi bi-cart-plus"></i> ' . e(__('card_buy')) ?></button>
         <?php elseif ($inStock): ?>
-            <a href="<?= e($link) ?>" class="sb-pc-btn"><?= e(__('card_choose')) ?></a>
+            <a href="<?= e($link) ?>" class="sb-pc-btn"><i class="bi bi-ui-checks-grid"></i> <?= e(__('card_choose')) ?></a>
         <?php else: ?>
-            <a href="<?= e($link) ?>" class="sb-pc-btn is-out"><?= e(__('card_view')) ?></a>
+            <a href="<?= e($link) ?>" class="sb-pc-btn is-out"><i class="bi bi-eye"></i> <?= e(__('card_view')) ?></a>
         <?php endif; ?>
     </div>
 </div>

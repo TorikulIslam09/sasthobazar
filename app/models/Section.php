@@ -289,10 +289,10 @@ final class Section
                 $db = Database::getInstance();
                 $r = $db->fetchAll(
                     "SELECT r.id, r.rating, r.title, r.comment, r.images, r.created_at, r.is_verified_purchase, r.vendor_reply,
-                            u.name AS customer, u.avatar, p.slug, p.name_en, p.name_bn,
+                            COALESCE(u.name, r.guest_name, '') AS customer, u.avatar, p.slug, p.name_en, p.name_bn,
                             loc.name_en AS city_en, loc.name_bn AS city_bn,
                             (SELECT pi.path FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order, pi.id LIMIT 1) AS product_image
-                       FROM reviews r JOIN users u ON u.id = r.user_id JOIN products p ON p.id = r.product_id
+                       FROM reviews r LEFT JOIN users u ON u.id = r.user_id JOIN products p ON p.id = r.product_id
                   LEFT JOIN orders o ON o.id = r.order_id LEFT JOIN locations loc ON loc.id = o.district_id
                       WHERE {$visible} AND r.rating >= :m AND r.comment IS NOT NULL AND r.comment <> ''
                    ORDER BY {$order} LIMIT " . $limit(6),

@@ -494,7 +494,7 @@
         var q = function (s) { return document.querySelector(s); };
         var apply = function (v) {
             var price = q('[data-pd-price]'), mrp = q('[data-pd-mrp]'), save = q('[data-pd-save]'), badge = q('[data-pd-offbadge]'), stock = q('[data-pd-stock]');
-            if (price) price.textContent = v.price;
+            if (price && price.textContent !== v.price) { price.textContent = v.price; price.classList.remove('is-changed'); void price.offsetWidth; price.classList.add('is-changed'); } // small tick when the price changes
             if (mrp) { mrp.textContent = v.mrp; mrp.hidden = !v.off; }
             if (save) { save.textContent = v.save; save.hidden = !v.save; }
             if (badge) { badge.textContent = v.off; badge.hidden = !v.off; }
@@ -511,7 +511,7 @@
                 u.searchParams.set('variant', v.id);
                 history.replaceState(null, '', u.toString());
             }
-            if (price) { price.classList.remove('sb-pop'); void price.offsetWidth; price.classList.add('sb-pop'); }
+            // (the price gets its small "tick" above; the class sb-pop belongs to the popups and must not be put on it)
         };
         // chips that do not make a variant with the other chosen values are dashed; sold-out ones are crossed out
         var paint = function () {
@@ -847,12 +847,12 @@
             if (nEl) nEl.textContent = n > 1 ? ' × ' + digits(n) : '';
             var b = card.querySelector('[data-add-cart]');
             if (!b) return;
-            b.innerHTML = '<i class="bi bi-check-lg"></i> ' + (b.dataset.txtAdded || '');
+            b.innerHTML = '<i class="bi bi-check-circle-fill"></i> ' + (b.dataset.txtAdded || '');
             b.classList.add('just-added');
             clearTimeout(b._sbT);
             b._sbT = setTimeout(function () {
                 b.classList.remove('just-added');
-                b.innerHTML = '<i class="bi bi-check2"></i> ' + String(b.dataset.txtIn || '').replace(':n', digits(n));
+                b.innerHTML = '<i class="bi bi-cart-check-fill"></i> ' + String(b.dataset.txtIn || '').replace(':n', digits(n));
             }, 1400);
         });
     }

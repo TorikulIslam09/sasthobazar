@@ -177,6 +177,14 @@ $pill = static function (string $module, string $href, string $icon, string $tit
         } else {
             $content = View::partial('partials/flash') . $content;
         }
+        // Export (and import) of this page's data, for the modules that have no export button of their own (DataExchange)
+        $dxSet = DataExchange::forPath(Helpers::currentPath());
+        if ($dxSet && DataExchange::canExport($dxSet)) {
+            $content = '<div class="d-flex justify-content-end gap-2 mb-2 dx-bar">'
+                . '<a class="btn btn-outline-secondary btn-sm" href="' . e(url('admin/data/' . $dxSet['key'] . '/export')) . '" data-no-modal><i class="bi bi-download"></i> ' . e(__('export_csv')) . '</a>'
+                . (DataExchange::canImport($dxSet) ? '<a class="btn btn-outline-secondary btn-sm" href="' . e(url('admin/data/' . $dxSet['key'] . '/import')) . '"><i class="bi bi-upload"></i> ' . e(__('import_csv')) . '</a>' : '')
+                . '</div>' . $content;
+        }
         ?>
         <?= $content ?>
     </main>

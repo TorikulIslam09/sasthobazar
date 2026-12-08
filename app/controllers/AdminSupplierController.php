@@ -24,10 +24,10 @@ class AdminSupplierController extends Controller
         $rows = Supplier::filtered($this->filters(), 100000, 0);
         Audit::log('suppliers.export', 'suppliers', null, null, ['rows' => count($rows)]);
         Helpers::csvDownload('suppliers-' . date('Ymd-His') . '.csv',
-            ['id', 'name', 'contact_person', 'phone', 'email', 'address', 'drug_license_no', 'tin_no', 'payment_terms', 'active', 'purchase_orders', 'received_value', 'last_received'],
+            ['id', 'name', 'contact_person', 'phone', 'email', 'address', 'drug_license_no', 'tin_no', 'payment_terms', 'notes', 'active', 'purchase_orders', 'received_value', 'last_received'],
             array_map(static fn($s) => [
                 $s['id'], $s['name'], $s['contact_person'], $s['phone'], $s['email'], $s['address'], $s['drug_license_no'], $s['tin_no'],
-                $s['payment_terms'], $s['is_active'], $s['po_count'], $s['received_value'], $s['last_received'],
+                $s['payment_terms'], $s['notes'], $s['is_active'], $s['po_count'], $s['received_value'], $s['last_received'],
             ], $rows)
         );
     }

@@ -54,7 +54,7 @@ $canMod = can('reviews.moderate');
                             <div class="text-muted"><?= e(dt($r['created_at'], 'd M Y, h:i A')) ?><?= (int) $r['is_verified_purchase'] ? ' · <span class="text-success"><i class="bi bi-patch-check"></i> ' . e(__('verified_purchase')) . '</span>' : '' ?></div>
                         </td>
                         <td><a href="<?= e(url('product/' . $r['product_slug'])) ?>" target="_blank" rel="noopener"><?= e($r['product_name']) ?></a><?= $r['shop_name'] ? '<div class="text-muted">' . e($r['shop_name']) . '</div>' : '' ?></td>
-                        <td><?= e($r['customer_name'] ?? '—') ?><div class="text-muted"><?= e($r['customer_phone'] ?? '') ?></div></td>
+                        <td><?= e($r['customer_name'] ?? '—') ?><?= $r['user_id'] === null ? ' <span class="badge text-bg-light border">' . e(__('rv_guest')) . '</span>' : '' ?><div class="text-muted"><?= e($r['customer_phone'] ?? '') ?></div></td>
                         <td><span class="badge text-bg-<?= ['pending' => 'warning', 'approved' => 'success', 'rejected' => 'secondary'][$r['status']] ?>"><?= e(__('rv_' . $r['status'])) ?></span></td>
                         <td class="text-end text-nowrap">
                             <?php if ($canMod): ?>

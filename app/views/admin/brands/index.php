@@ -5,6 +5,9 @@
         <?php if (can('brands.export')): ?>
             <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('admin/brands/export') . '?' . http_build_query(array_filter($filters))) ?>"><i class="bi bi-download"></i> <?= e(__('export_csv')) ?></a>
         <?php endif; ?>
+        <?php if (can('brands.create') || can('brands.edit')): ?>
+            <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('admin/brands/import')) ?>"><i class="bi bi-upload"></i> <?= e(__('import_csv')) ?></a>
+        <?php endif; ?>
         <?php if (can('brands.create')): ?>
             <a class="btn btn-brand btn-sm" href="<?= e(url('admin/brands/create')) ?>"><i class="bi bi-plus-lg"></i> <?= e(__('add_brand')) ?></a>
         <?php endif; ?>

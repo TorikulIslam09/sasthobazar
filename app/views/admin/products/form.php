@@ -502,6 +502,11 @@ $variantRow = static function ($i, array $r) use ($vcls, $verr): string {
                             <label class="form-label small" for="source_notes"><?= e(__('src_notes')) ?></label>
                             <textarea class="<?= $cls('source_notes') ?> form-control-sm" id="source_notes" name="source_notes" rows="2" maxlength="500"><?= e($v('source_notes')) ?></textarea>
                             <?= $err('source_notes') ?>
+                            <div class="form-check mt-2">
+                                <input class="form-check-input" type="checkbox" name="source_public" value="1" id="source_public" <?= $v('source_public', '1') === '1' ? 'checked' : '' ?>>
+                                <label class="form-check-label small" for="source_public"><?= e(__('src_public')) ?></label>
+                                <div class="form-text mt-0"><?= e(__('src_public_help')) ?></div>
+                            </div>
                         </div>
                         <div class="form-text"><?= e(__('src_help')) ?></div>
                     </div>

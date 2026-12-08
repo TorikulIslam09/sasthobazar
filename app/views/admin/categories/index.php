@@ -5,6 +5,9 @@
         <?php if (can('categories.export')): ?>
             <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('admin/categories/export')) ?>"><i class="bi bi-download"></i> <?= e(__('export_csv')) ?></a>
         <?php endif; ?>
+        <?php if (can('categories.create') || can('categories.edit')): ?>
+            <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('admin/categories/import')) ?>"><i class="bi bi-upload"></i> <?= e(__('import_csv')) ?></a>
+        <?php endif; ?>
         <?php if (can('categories.create')): ?>
             <?php $vcN = (int) Database::getInstance()->fetchColumn("SELECT COUNT(*) FROM vendor_category_requests WHERE status = 'pending'"); ?>
             <a class="btn btn-sm <?= $vcN ? 'btn-warning' : 'btn-outline-secondary' ?>" href="<?= e(url('admin/categories/requests')) ?>"><i class="bi bi-lightbulb"></i> <?= e(__('vc_admin_title')) ?><?php if ($vcN): ?> <span class="badge bg-dark"><?= e(num($vcN)) ?></span><?php endif; ?></a>

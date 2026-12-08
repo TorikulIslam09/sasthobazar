@@ -5,6 +5,9 @@
         <?php if (can('suppliers.export')): ?>
             <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('admin/suppliers/export') . '?' . http_build_query(array_filter($filters))) ?>"><i class="bi bi-download"></i> <?= e(__('export_csv')) ?></a>
         <?php endif; ?>
+        <?php if (can('suppliers.create') || can('suppliers.edit')): ?>
+            <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('admin/suppliers/import')) ?>"><i class="bi bi-upload"></i> <?= e(__('import_csv')) ?></a>
+        <?php endif; ?>
         <?php if (can('suppliers.create')): ?>
             <a class="btn btn-brand btn-sm" href="<?= e(url('admin/suppliers/create')) ?>"><i class="bi bi-plus-lg"></i> <?= e(__('add_supplier')) ?></a>
         <?php endif; ?>

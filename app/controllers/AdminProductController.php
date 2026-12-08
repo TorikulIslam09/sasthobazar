@@ -514,7 +514,7 @@ class AdminProductController extends Controller
     private function input(): array
     {
         $in = $this->postData();
-        foreach (['requires_prescription', 'cod_available', 'is_featured', 'track_stock'] as $cb) {
+        foreach (['requires_prescription', 'cod_available', 'is_featured', 'track_stock', 'source_public'] as $cb) {
             $in[$cb] = isset($in[$cb]) && $in[$cb] === '1' ? '1' : '0';
         }
         $in = ProductType::readPost($in);
@@ -831,6 +831,7 @@ class AdminProductController extends Controller
             'pack_size' => $str('pack_size') ?: null, 'unit' => $str('unit') ?: 'pcs', 'product_type' => $str('product_type') ?: 'general',
             'short_description' => $str('short_description') ?: null, 'description' => ($in['description'] ?? '') !== '' ? Html::clean((string) $in['description']) : null,
             'sourcing_info' => $str('sourcing_info') ?: null,
+            'source_type' => $str('source_type') === 'external' ? 'external' : 'own', 'source_name' => $str('source_name') ?: null, 'source_notes' => $str('source_notes') ?: null, 'source_public' => !empty($in['source_public']) ? 1 : 0,
             'indications' => $str('indications') ?: null, 'usage_instructions' => $str('usage_instructions') ?: null, 'side_effects' => $str('side_effects') ?: null,
             'mrp' => $mrp, 'price' => min($sale, $mrp ?: $sale),
             'requires_prescription' => (int) $in['requires_prescription'], 'cod_available' => (int) $in['cod_available'], 'track_stock' => (int) $in['track_stock'], 'is_featured' => (int) $in['is_featured'],
@@ -984,6 +985,7 @@ class AdminProductController extends Controller
             'source_name'           => $in['source_type'] === 'external' ? $nul('source_name') : null,
             'source_ref'            => $in['source_type'] === 'external' ? $nul('source_ref') : null,
             'source_notes'          => $in['source_type'] === 'external' ? $nul('source_notes') : null,
+            'source_public'         => (int) ($in['source_public'] ?? 0),
         ] + ProductType::columnValues($in['product_type'], $in); // generic name, strength, Rx ... of the chosen type
     }
 

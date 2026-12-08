@@ -38,14 +38,15 @@ class AdminCategoryController extends Controller
     public function export(): void
     {
         $rows = Category::tree();
+        $slugs = array_column($rows, 'slug', 'id'); // parent_slug: how the import finds the parent on any copy of the shop
         Audit::log('categories.export', 'categories', null, null, ['rows' => count($rows)]);
         Helpers::csvDownload('categories-' . date('Ymd-His') . '.csv',
-            ['id', 'parent_id', 'path', 'name_en', 'name_bn', 'slug', 'icon', 'requires_prescription', 'commission_rate',
-             'sort_order', 'is_featured', 'is_active', 'products', 'meta_title', 'meta_description'],
+            ['id', 'parent_id', 'path', 'name_en', 'name_bn', 'slug', 'parent_slug', 'icon', 'description', 'requires_prescription', 'commission_rate',
+             'sort_order', 'is_featured', 'is_active', 'products', 'meta_title', 'meta_title_bn', 'meta_description', 'meta_description_bn'],
             array_map(static fn($c) => [
-                $c['id'], $c['parent_id'], $c['path'], $c['name_en'], $c['name_bn'], $c['slug'], $c['icon'],
+                $c['id'], $c['parent_id'], $c['path'], $c['name_en'], $c['name_bn'], $c['slug'], $c['parent_id'] !== null ? ($slugs[$c['parent_id']] ?? '') : '', $c['icon'], $c['description'],
                 $c['requires_prescription'], $c['commission_rate'], $c['sort_order'], $c['is_featured'], $c['is_active'],
-                $c['products_count'], $c['meta_title'], $c['meta_description'],
+                $c['products_count'], $c['meta_title'], $c['meta_title_bn'], $c['meta_description'], $c['meta_description_bn'],
             ], $rows)
         );
     }

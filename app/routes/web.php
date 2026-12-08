@@ -55,7 +55,7 @@ $router->get('/prescription/sent/{code:RX[0-9A-F]+}', 'PrescriptionController@se
 $router->get('/track', 'OrderController@track');
 
 // Customer-only actions
-$router->post('/product/{id:\d+}/review', 'ReviewController@store', ['guard' => 'customer']);
+$router->post('/product/{id:\d+}/review', 'ReviewController@store');
 $router->post('/wishlist/toggle', 'WishlistController@toggle', ['guard' => 'customer']);
 
 // CMS: pages, FAQ, blog / health tips

@@ -42,10 +42,17 @@ foreach ($typeRows as $k => [$label, $text, $long]) {
         $info[$k] = [$label, $text];
     }
 }
-// "Sourcing" tab: written per product in the admin product form; no text = no tab
-if (trim((string) ($p['sourcing_info'] ?? '')) !== '') {
-    $info['sourcing'] = [__('srcg_tab'), $p['sourcing_info']];
+// "Sourcing" tab: the product's source (name + note of an external source, when the product form allows showing it)
+// and / or the sourcing text written in the product form. Nothing to show = no tab. The supplier reference is never shown.
+$srcShow = ($p['source_type'] ?? 'own') === 'external' && (int) ($p['source_public'] ?? 1) === 1;
+$srcName = $srcShow ? trim((string) ($p['source_name'] ?? '')) : '';
+$srcNote = $srcShow ? trim((string) ($p['source_notes'] ?? '')) : '';
+$srcText = trim((string) ($p['sourcing_info'] ?? ''));
+if ($srcName !== '' || $srcNote !== '' || $srcText !== '') {
+    $info['sourcing'] = [__('srcg_tab'), $srcText];
 }
+// plain text with web addresses made clickable (opens in a new tab, not followed by search engines)
+$linkify = static fn(string $t): string => (string) preg_replace('#(https?://[^\s<]+[^\s<.,;:!?)])#i', '<a href="$1" target="_blank" rel="nofollow noopener">$1</a>', nl2br(e($t)));
 
 $avg = (float) $p['rating_avg'];
 $stars = static function (float $r): string {
@@ -137,8 +144,15 @@ $err = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedbac
                     <b><?= e(num(number_format($avg, 1))) ?></b> <span class="text-muted">(<?= e(__('n_reviews', ['n' => num($p['rating_count'])])) ?>)</span>
                 <?php else: ?>
                     <span class="text-muted"><?= e(__('no_reviews_yet')) ?></span>
+                    <span class="sb-pd-write"><i class="bi bi-pencil-square"></i> <?= e(__('write_review')) ?></span>
                 <?php endif; ?>
             </a>
+
+            <div class="sb-pd-price">
+                <b data-pd-price><?= e(money($pricing['price'])) ?></b>
+                <s data-pd-mrp <?= $pricing['off'] > 0 ? '' : 'hidden' ?>><?= e(money($pricing['mrp'])) ?></s>
+                <span class="sb-save" data-pd-save <?= $pricing['off'] > 0 ? '' : 'hidden' ?>><?= e(__('you_save', ['amount' => money($pricing['mrp'] - $pricing['price'])])) ?></span>
+            </div>
 
             <?php if ($flash): ?>
                 <div class="sb-pd-flash">
@@ -167,12 +181,6 @@ $err = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedbac
                     <span><b><?= e(Promo::label($pb)) ?></b> · <?= e(__('bogo_hint', ['n' => num((int) $pb['buy_qty'] + (int) $pb['get_qty']), 'get' => num((int) $pb['get_qty'])])) ?></span>
                 </div>
             <?php endif; ?>
-
-            <div class="sb-pd-price">
-                <b data-pd-price><?= e(money($pricing['price'])) ?></b>
-                <s data-pd-mrp <?= $pricing['off'] > 0 ? '' : 'hidden' ?>><?= e(money($pricing['mrp'])) ?></s>
-                <span class="sb-save" data-pd-save <?= $pricing['off'] > 0 ? '' : 'hidden' ?>><?= e(__('you_save', ['amount' => money($pricing['mrp'] - $pricing['price'])])) ?></span>
-            </div>
 
             <?php if ($variants):
                 // Option groups (Size, Color ...) → one row of chips per group. Products without groups (or with a
@@ -232,10 +240,26 @@ $err = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedbac
                 </div>
             <?php endif; ?>
 
-            <p class="sb-stock sb-stock-<?= e($stockState) ?>" data-pd-stock>
-                <i class="bi <?= $stockState === 'out' ? 'bi-x-circle' : ($stockState === 'low' ? 'bi-exclamation-triangle' : 'bi-check-circle') ?>"></i>
-                <span><?= e($stockText) ?></span>
-            </p>
+            <?php // One row: stock on the left, the seller (shop picture or first letter + name, opens the shop) on the right
+            $shopHref = $p['vendor_id'] && $p['vendor_slug'] ? url('seller/' . rawurlencode($p['vendor_slug'])) : url('products');
+            $shopLogo = $p['vendor_id'] ? (string) ($p['vendor_logo'] ?? '') : (string) (setting('site_favicon', '') ?: setting('site_logo', '')); ?>
+            <div class="sb-stock-row">
+                <p class="sb-stock sb-stock-<?= e($stockState) ?>" data-pd-stock>
+                    <i class="bi <?= $stockState === 'out' ? 'bi-x-circle' : ($stockState === 'low' ? 'bi-exclamation-triangle' : 'bi-check-circle') ?>"></i>
+                    <span><?= e($stockText) ?></span>
+                </p>
+                <a class="sb-seller" href="<?= e($shopHref) ?>" title="<?= e(__('visit_store')) ?>">
+                    <span class="sb-seller-head"><i class="bi bi-shop"></i> <?= e(__('sold_by')) ?></span>
+                    <?php if ($shopLogo !== ''): ?>
+                        <img class="sb-seller-logo" src="<?= e(url($shopLogo)) ?>" alt="" loading="lazy">
+                    <?php else: ?>
+                        <span class="sb-seller-logo is-letter"><?= e(mb_strtoupper(mb_substr($seller, 0, 1))) ?></span>
+                    <?php endif; ?>
+                    <b><?= e($seller) ?></b>
+                    <?php if (!$p['vendor_id']): ?><i class="bi bi-patch-check-fill sb-seller-ok" title="<?= e(__('feat_genuine')) ?>"></i><?php endif; ?>
+                    <i class="bi bi-chevron-right sb-seller-go"></i>
+                </a>
+            </div>
 
             <form method="post" action="<?= e(url('cart/add')) ?>" class="sb-buy" id="buyForm" data-add-form>
                 <?= csrf_field() ?>
@@ -253,15 +277,6 @@ $err = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedbac
                 <p class="small sb-rx-note mt-2 mb-0"><i class="bi bi-file-medical"></i> <?= e(__('rx_note')) ?>
                     <a href="<?= e(url('prescription')) ?>" class="fw-semibold ms-1"><?= e(__('rx_order_short')) ?> →</a></p>
             <?php endif; ?>
-
-            <div class="sb-seller">
-                <i class="bi bi-shop"></i> <?= e(__('sold_by')) ?>:
-                <?php if ($p['vendor_id'] && $p['vendor_slug']): ?>
-                    <a href="<?= e(url('seller/' . rawurlencode($p['vendor_slug']))) ?>"><?= e($seller) ?></a>
-                <?php else: ?>
-                    <b><?= e($seller) ?></b>
-                <?php endif; ?>
-            </div>
 
             <div class="sb-feat">
                 <div><i class="bi bi-patch-check"></i> <?= e(__('feat_genuine')) ?></div>
@@ -290,7 +305,15 @@ $err = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedbac
         <?php foreach ($info as $key => [$label, $text]): ?>
             <section id="pd-<?= e($key) ?>">
                 <h2><?= e($label) ?></h2>
-                <?php if ($key === 'specs'): ?>
+                <?php if ($key === 'sourcing'): ?>
+                    <?php if ($srcName !== '' || $srcNote !== ''): ?>
+                        <dl class="sb-srcg">
+                            <?php if ($srcName !== ''): ?><dt><i class="bi bi-building"></i> <?= e(__('srcg_from')) ?></dt><dd><?= e($srcName) ?></dd><?php endif; ?>
+                            <?php if ($srcNote !== ''): ?><dt><i class="bi bi-info-circle"></i> <?= e(__('srcg_note')) ?></dt><dd><?= $linkify($srcNote) ?></dd><?php endif; ?>
+                        </dl>
+                    <?php endif; ?>
+                    <?php if ($srcText !== ''): ?><div class="sb-text"><?= $linkify($srcText) ?></div><?php endif; ?>
+                <?php elseif ($key === 'specs'): ?>
                     <table class="sb-specs">
                         <?php foreach ($specs as [$sl, $sv]): ?><tr><th scope="row"><?= e($sl) ?></th><td><?= e($sv) ?></td></tr><?php endforeach; ?>
                     </table>
@@ -331,16 +354,33 @@ $err = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedbac
         </div>
 
         <div class="sb-review-list">
-            <?php if (Auth::type() === 'customer'): ?>
+            <?php $rvGuest = Auth::type() !== 'customer'; ?>
                 <?php if ($myReview): ?>
                     <div class="alert alert-light border small mb-3">
                         <i class="bi bi-check2-circle text-success"></i>
                         <?= e(__($myReview['status'] === 'approved' ? 'review_yours' : 'review_yours_pending')) ?>
                     </div>
                 <?php else: ?>
-                    <form method="post" action="<?= e(url('product/' . (int) $p['id'] . '/review')) ?>" class="sb-review-form" novalidate>
+                    <form method="post" action="<?= e(url('product/' . (int) $p['id'] . '/review')) ?>" class="sb-review-form" id="writeReview" novalidate>
                         <?= csrf_field() ?>
-                        <h3 class="h6"><?= e(__('write_review')) ?></h3>
+                        <h3 class="h6"><i class="bi bi-pencil-square"></i> <?= e(__('write_review')) ?></h3>
+                        <?php if ($rvGuest): ?>
+                            <p class="small text-muted mb-2"><?= e(__('rv_guest_intro')) ?></p>
+                            <div class="row g-2 mb-2">
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="rvName"><?= e(__('rv_your_name')) ?> *</label>
+                                    <input class="form-control<?= isset($errors['guest_name']) ? ' is-invalid' : '' ?>" id="rvName" name="guest_name" maxlength="120" autocomplete="name" value="<?= e(old('guest_name')) ?>" required>
+                                    <?= $err('guest_name') ?>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="rvPhone"><?= e(__('phone')) ?> *</label>
+                                    <input class="form-control<?= isset($errors['guest_phone']) ? ' is-invalid' : '' ?>" id="rvPhone" name="guest_phone" type="tel" inputmode="numeric" maxlength="16" placeholder="01XXXXXXXXX" autocomplete="tel" value="<?= e(old('guest_phone')) ?>" required>
+                                    <?= $err('guest_phone') ?>
+                                    <div class="form-text"><?= e(__('rv_phone_private')) ?></div>
+                                </div>
+                            </div>
+                            <div class="sb-hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+                        <?php endif; ?>
                         <fieldset class="mb-2">
                             <legend class="form-label mb-0"><?= e(__('your_rating')) ?> *</legend>
                             <div class="sb-star-input">
@@ -357,16 +397,14 @@ $err = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedbac
                             <?= $err('title') ?>
                         </div>
                         <div class="mb-2">
-                            <label class="form-label" for="rvComment"><?= e(__('review_comment')) ?></label>
+                            <label class="form-label" for="rvComment"><?= e($rvGuest ? __('rv_your_review') . ' *' : __('review_comment')) ?></label>
                             <textarea class="form-control<?= isset($errors['comment']) ? ' is-invalid' : '' ?>" id="rvComment" name="comment" rows="3" maxlength="2000"><?= e(old('comment')) ?></textarea>
                             <?= $err('comment') ?>
                         </div>
                         <button class="btn btn-primary btn-sm"><i class="bi bi-send"></i> <?= e(__('submit_review')) ?></button>
+                        <span class="small text-muted ms-2"><?= e(__('rv_checked_note')) ?></span>
                     </form>
                 <?php endif; ?>
-            <?php elseif (!Auth::check()): ?>
-                <p class="small"><a href="<?= e(url('login')) ?>"><?= e(__('login')) ?></a> <?= e(__('login_to_review')) ?></p>
-            <?php endif; ?>
 
             <?php if (!$reviews): ?>
                 <p class="text-muted small mb-0"><?= e(__('no_reviews_yet')) ?></p>

@@ -25,10 +25,10 @@ class AdminBrandController extends Controller
         $rows = Brand::filtered($filters, 100000, 0);
         Audit::log('brands.export', 'brands', null, null, ['filters' => $filters, 'rows' => count($rows)]);
         Helpers::csvDownload('brands-' . date('Ymd-His') . '.csv',
-            ['id', 'name', 'name_bn', 'slug', 'is_manufacturer', 'country', 'website', 'is_featured', 'is_active', 'products', 'created_at'],
+            ['id', 'name', 'name_bn', 'slug', 'is_manufacturer', 'country', 'website', 'description', 'is_featured', 'is_active', 'meta_title', 'meta_title_bn', 'meta_description', 'meta_description_bn', 'products', 'created_at'],
             array_map(static fn($b) => [
-                $b['id'], $b['name'], $b['name_bn'], $b['slug'], $b['is_manufacturer'], $b['country'], $b['website'],
-                $b['is_featured'], $b['is_active'], $b['products_count'], $b['created_at'],
+                $b['id'], $b['name'], $b['name_bn'], $b['slug'], $b['is_manufacturer'], $b['country'], $b['website'], $b['description'],
+                $b['is_featured'], $b['is_active'], $b['meta_title'], $b['meta_title_bn'], $b['meta_description'], $b['meta_description_bn'], $b['products_count'], $b['created_at'],
             ], $rows)
         );
     }
