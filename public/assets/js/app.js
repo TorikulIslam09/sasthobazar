@@ -1309,6 +1309,51 @@
     }
 })();
 
+/* ---------------- Admin / seller sidebar: the menu stays where it was after a click (no jump back to the top) ---------------- */
+(function () {
+    'use strict';
+    var side = document.getElementById('adminSidebar');
+    if (!side) { return; }
+    var KEY = 'sb_side_pos:' + (document.body.classList.contains('vendor-body') ? 'v' : 'a');
+    // the part that scrolls: the sidebar itself on computers, its body inside the slide-in menu on phones
+    var scroller = function () {
+        var body = side.querySelector('.offcanvas-body');
+        return body && body.scrollHeight > body.clientHeight + 1 && getComputedStyle(body).overflowY !== 'visible' ? body : side;
+    };
+    var offsetOf = function (link, box) { return link.getBoundingClientRect().top - box.getBoundingClientRect().top; };
+    var place = function () {
+        var box = scroller(), active = side.querySelector('.sidebar-link.active'), saved = null;
+        try { saved = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }
+        if (active && saved && typeof saved.off === 'number') {
+            box.scrollTop += offsetOf(active, box) - saved.off;   // same spot on the screen as when it was clicked
+        } else if (saved && typeof saved.top === 'number') {
+            box.scrollTop = saved.top;
+        }
+        if (active) { // never leave the open page's menu item out of sight
+            var o = offsetOf(active, box), foot = side.querySelector('.side-foot');
+            var room = box.clientHeight - (foot ? foot.offsetHeight : 0) - active.offsetHeight;
+            if (o < 0 || o > room) { box.scrollTop += o - Math.max(0, room / 2); }
+        }
+    };
+    place();
+    window.addEventListener('load', place); // fonts / badges may change heights a little
+    var remember = function (link) {
+        var box = scroller();
+        try { sessionStorage.setItem(KEY, JSON.stringify(link ? { off: offsetOf(link, box), top: box.scrollTop } : { top: box.scrollTop })); } catch (e) { /* private mode */ }
+    };
+    side.addEventListener('click', function (ev) {
+        var a = ev.target.closest('a.sidebar-link[href]');
+        if (a) { remember(a); }
+    });
+    // any other way of leaving the page (form save, link in the page): keep the menu's scroll position
+    window.addEventListener('pagehide', function () {
+        var saved = null;
+        try { saved = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }
+        var box = scroller();
+        if (!saved || typeof saved.off !== 'number' || Math.abs((saved.top || 0) - box.scrollTop) > 2) { remember(null); }
+    });
+})();
+
 /* ---------------- Page builder form: repeaters, page -> positions, source-dependent fields ---------------- */
 (function () {
     'use strict';

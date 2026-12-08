@@ -163,7 +163,7 @@ $ogDesc = mb_substr(trim((string) (($metaDescription ?? '') ?: setting('meta_des
 <main class="container sb-main<?= $secKey ? ' sb-page-' . e(preg_replace('/[^a-z0-9-]+/', '-', $secKey)) : '' ?>">
     <?= View::partial('partials/flash') ?>
     <?= Section::render($secKey, 'top') ?>
-    <?= $content ?>
+    <?= PageLayout::isSystem($secKey) && PageLayout::active($secKey) ? PageLayout::wrap((string) $secKey, $content) : $content ?>
     <?= Section::render($secKey, 'bottom') ?>
 </main>
 <?= View::partial('partials/pb_preview') ?>
@@ -274,29 +274,15 @@ $ogDesc = mb_substr(trim((string) (($metaDescription ?? '') ?: setting('meta_des
 
 <div class="sb-toast" id="sbToast" role="status" aria-live="polite"></div>
 <?php
-// Promotional popup: not on cart / checkout, once a day per visitor (key changes when the popup is edited)
-$reqPath = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
-$popup = !preg_match('#/(cart|checkout|login|register|account)(/|$)#', $reqPath) ? Banner::popup() : null;
-if ($popup): $pHref = Banner::href($popup['link_url']); ?>
-    <div class="sb-popup" id="sbPopup" hidden role="dialog" aria-modal="true" aria-labelledby="sbPopupTitle"
-         data-popup-key="<?= e(Banner::popupKey($popup)) ?>" data-popup-delay="<?= (int) $popup['popup_delay'] ?>">
-        <div class="sb-popup-box">
-            <button type="button" class="sb-popup-x" data-popup-close aria-label="<?= e(__('close')) ?>">&times;</button>
-            <?php if ($popup['image']): ?>
-                <?php if ($pHref): ?><a href="<?= e($pHref) ?>" data-popup-close-go><?php endif; ?>
-                <img src="<?= e(url($popup['image'])) ?>" alt="<?= e(Banner::title($popup)) ?>" loading="lazy">
-                <?php if ($pHref): ?></a><?php endif; ?>
-            <?php endif; ?>
-            <?php if (Banner::title($popup) !== '' || Banner::subtitle($popup) !== '' || ($pHref && $popup['button_text'])): ?>
-                <div class="sb-popup-body">
-                    <?php if (Banner::title($popup) !== ''): ?><h3 id="sbPopupTitle"><?= e(Banner::title($popup)) ?></h3><?php endif; ?>
-                    <?php if (Banner::subtitle($popup) !== ''): ?><p><?= e(Banner::subtitle($popup)) ?></p><?php endif; ?>
-                    <?php if ($pHref): ?><a class="btn btn-primary" href="<?= e($pHref) ?>" data-popup-close-go><?= e($popup['button_text'] ?: __('shop_now')) ?></a><?php endif; ?>
-                </div>
-            <?php endif; ?>
-        </div>
-    </div>
-<?php endif; ?>
+// Popups (Admin → Popups): age verification + promotional popup, each on the pages it was set for. Not inside the page builder.
+if (PageLayout::mode() === '') {
+    $popCat = isset($p['category_id']) && is_array($p) ? (int) $p['category_id'] : ((isset($ctx['type']) && $ctx['type'] === 'category') ? (int) ($ctx['row']['id'] ?? 0) : 0);
+    echo View::partial('partials/popups', ['page' => [
+        'path' => $current, 'home' => $current === '', 'category_id' => $popCat,
+        'shop' => $popCat > 0 || $isActive('products') || $isActive('product') || $isActive('category'),
+    ]]);
+}
+?>
 
 <?= View::partial('partials/ai_chat_widget') /* AI shop assistant bubble (Settings → AI Chat) */ ?>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

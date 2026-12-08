@@ -150,6 +150,12 @@ final class PageStyle
                 return in_array($v, (array) $opt, true) ? $v : '';
             case 'len':
             case 'lenn':
+                // what people type: Bangla digits, "20 px", "20PX"
+                $v = strtr($v, ['০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4', '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9']);
+                $v = preg_replace('/^(-?[\d.]+)\s+(px|%|em|rem|vh|vw|vmin|vmax|ch|fr)$/i', '$1$2', $v) ?? $v;
+                if (preg_match('/^-?[\d.]+[a-z]+$/i', $v)) {
+                    $v = strtolower($v);
+                }
                 if (!preg_match($len, $v) || ($type === 'len' && str_starts_with($v, '-'))) {
                     return '';
                 }

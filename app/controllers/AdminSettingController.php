@@ -129,6 +129,38 @@ class AdminSettingController extends Controller
         redirect('admin/settings/checkout');
     }
 
+    /** Settings → Product page: the information block every product page shows. */
+    public function productPage(): void
+    {
+        $input = ProductPageInfo::values();
+        $isNew = trim($input['body_bn'] . $input['body_en'] . $input['title_bn'] . $input['title_en']) === '';
+        if ($isNew) { // first visit: a ready-made text to start from (nothing is shown to customers until it is saved and switched on)
+            $input = ['enabled' => true] + ProductPageInfo::defaults() + $input;
+        }
+        $slug = Database::getInstance()->fetchColumn("SELECT slug FROM products WHERE status = 'active' AND deleted_at IS NULL ORDER BY sold_count DESC, id LIMIT 1");
+        $this->view('admin/settings/product_page', [
+            'title' => __('settings'), 'input' => $input, 'isNew' => $isNew,
+            'sampleUrl' => $slug ? url('product/' . rawurlencode((string) $slug)) : null,
+        ], 'admin');
+    }
+
+    public function saveProductPage(): void
+    {
+        $in = $_POST;
+        $text = static fn(string $k): string => mb_substr(trim(preg_replace('/\s+/u', ' ', is_string($in[$k] ?? null) ? $in[$k] : '') ?? ''), 0, 150);
+        $html = static fn(string $k): string => Html::clean(is_string($in[$k] ?? null) ? mb_substr($in[$k], 0, 20000) : '');
+        Setting::saveMany([
+            'pp_info_enabled'  => [empty($in['enabled']) ? '0' : '1', 'product_page', 'bool'],
+            'pp_info_position' => [in_array($in['position'] ?? '', ProductPageInfo::POSITIONS, true) ? $in['position'] : 'bottom', 'product_page', 'string'],
+            'pp_info_title_bn' => [$text('title_bn'), 'product_page', 'string'],
+            'pp_info_title_en' => [$text('title_en'), 'product_page', 'string'],
+            'pp_info_body_bn'  => [$html('body_bn'), 'product_page', 'text'],
+            'pp_info_body_en'  => [$html('body_en'), 'product_page', 'text'],
+        ]);
+        flash('success', __('settings_saved'));
+        redirect('admin/settings/product-page');
+    }
+
     /** key => [type, group] */
     private const FIELDS = [
         'cod_enabled'          => ['bool', 'payment'],

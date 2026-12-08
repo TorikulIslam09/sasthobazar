@@ -20,7 +20,8 @@ class PrescriptionController extends Controller
 
     public function form(): void
     {
-        $user = $this->customer();
+        // staff building this page (page builder canvas / draft preview) see the form as a guest would; nothing can be sent from there
+        $user = PageLayout::mode() !== '' ? null : $this->customer();
         $old = $_SESSION['_old'] ?? [];
         $division = (int) ($old['division_id'] ?? 0);
         $this->view('shop/prescription', [

@@ -57,6 +57,9 @@ class AdminBuilderController extends Controller
         foreach (['home', 'store'] as $k) {
             $pages[] = ['key' => $k, 'name' => __('pb_page_' . $k), 'url' => PageLayout::pageUrl($k), 'icon' => $k === 'home' ? 'bi-house' : 'bi-shop', 'active' => 1, 'state' => $rows[$k] ?? null];
         }
+        foreach (PageLayout::SYSTEM as $k => $icon) {
+            $pages[] = ['key' => $k, 'name' => __('pb_page_' . $k), 'url' => PageLayout::pageUrl($k), 'icon' => $icon, 'active' => 1, 'state' => $rows[$k] ?? null];
+        }
         foreach ($this->db->fetchAll('SELECT id, slug, title_en, title_bn, is_active FROM pages ORDER BY sort_order, id') as $p) {
             $k = 'page:' . $p['slug'];
             $pages[] = ['key' => $k, 'name' => tr($p['title_bn'], $p['title_en']), 'url' => PageLayout::pageUrl($k), 'icon' => 'bi-file-earmark-text',
@@ -114,6 +117,9 @@ class AdminBuilderController extends Controller
             redirect('admin/builder');
         }
         $pages = [['home', __('pb_page_home')], ['store', __('pb_page_store')]];
+        foreach (array_keys(PageLayout::SYSTEM) as $k) {
+            $pages[] = [$k, __('pb_page_' . $k)];
+        }
         foreach ($this->db->fetchAll('SELECT slug, title_en, title_bn FROM pages ORDER BY sort_order, id') as $p) {
             $pages[] = ['page:' . $p['slug'], tr($p['title_bn'], $p['title_en'])];
         }

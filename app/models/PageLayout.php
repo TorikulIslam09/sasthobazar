@@ -26,6 +26,25 @@ final class PageLayout
                                    'track_order', 'prescription_cta', 'html', 'spacer'];
     /** column widths (of 12) offered in the editor */
     public const WIDTHS = [12, 9, 8, 6, 4, 3, 2];
+    /**
+     * Shop pages with their own content (cart, product list ...): key => icon. The builder draws sections around that
+     * content, which sits in the tree as the fixed "Page content" widget (it cannot be removed, hidden or copied).
+     */
+    public const SYSTEM = ['products' => 'bi-grid', 'product' => 'bi-box-seam', 'offers' => 'bi-percent', 'cart' => 'bi-cart3', 'prescription' => 'bi-file-earmark-medical'];
+    public const CONTENT_WIDGET = 'page_content';
+    /** set while a system page is drawn: its own HTML, and whether the "Page content" widget has printed it */
+    private static ?string $content = null;
+    private static bool $contentDone = false;
+
+    public static function isSystem(?string $key): bool
+    {
+        return $key !== null && isset(self::SYSTEM[$key]);
+    }
+
+    private static function known(?string $key): bool
+    {
+        return $key !== null && ($key === 'home' || $key === 'store' || isset(self::SYSTEM[$key]) || str_starts_with($key, 'page:'));
+    }
     /** ready-made column structures for a new container */
     public const PRESETS = [[12], [6, 6], [4, 4, 4], [3, 3, 3, 3], [4, 8], [8, 4], [3, 9], [9, 3], [3, 6, 3], [2, 2, 2, 2, 2, 2]];
 
@@ -330,11 +349,36 @@ final class PageLayout
             'reviews'      => ['bi-star-half', 'shop', self::sectionFields('reviews') + $title() + self::common(true)],
             // ---------- content ----------
             'posts' => ['bi-journal-text', 'content', [
-                'category' => self::f('select', array_merge(['all'], AdminBlogController::CATEGORIES)),
-                'limit'    => self::f('number', [1, 12, 4]),
-                'layout'   => self::f('select', ['grid', 'carousel']),
-                'view_all' => self::f('link', null, ['def' => 'blog']),
+                'category'   => self::f('select', array_merge(['all'], AdminBlogController::CATEGORIES)),
+                'post_tag'   => self::f('text'),
+                'post_sort'  => self::f('select', ['latest', 'popular', 'oldest']),
+                'limit'      => self::f('number', [1, 12, 4]),
+                'post_style' => self::f('select', ['card', 'list', 'overlay', 'featured']),
+                'layout'     => self::f('select', ['grid', 'carousel'], ['when' => ['post_style' => ['card', 'overlay']]]),
+                'view_all'   => self::f('link', null, ['def' => 'blog']),
+                'show_image'    => self::f('checkbox', null, ['def' => 1]),
+                'show_category' => self::f('checkbox', null, ['def' => 1]),
+                'show_date'     => self::f('checkbox', null, ['def' => 1]),
+                'show_excerpt'  => self::f('checkbox', null, ['def' => 1]),
+                'show_button'   => self::f('checkbox'),
             ] + $grid('4', '2', '1') + $title('Health tips & articles', 'স্বাস্থ্য টিপস ও লেখা') + self::common(true)],
+            // one article shown big: the newest, the most read, or one you choose by its address
+            'post_single' => ['bi-newspaper', 'content', [
+                'post_pick'  => self::f('select', ['latest', 'popular', 'slug']),
+                'category'   => self::f('select', array_merge(['all'], AdminBlogController::CATEGORIES), ['when' => ['post_pick' => ['latest', 'popular']]]),
+                'post_slug'  => self::f('text', null, ['when' => ['post_pick' => ['slug']]]),
+                'image_side' => self::f('select', ['left', 'right']),
+                'show_category' => self::f('checkbox', null, ['def' => 1]),
+                'show_date'     => self::f('checkbox', null, ['def' => 1]),
+                'show_excerpt'  => self::f('checkbox', null, ['def' => 1]),
+                'button_text'   => self::f('text_i18n', null, ['def' => ['en' => 'Read article', 'bn' => 'লেখাটি পড়ুন']]),
+            ] + $title() + self::common(true)],
+            // blog categories as chips or cards (each opens the blog filtered by that category)
+            'post_cats' => ['bi-bookmarks', 'content', [
+                'cat_style'  => self::f('select', ['chip', 'card']),
+                'show_count' => self::f('checkbox', null, ['def' => 1]),
+                'show_all'   => self::f('checkbox', null, ['def' => 1]),
+            ] + $grid('5', '3', '2') + $title('Browse articles by topic', 'বিষয় অনুযায়ী লেখা') + self::common(true)],
             'features'     => ['bi-ui-checks-grid', 'content', self::sectionFields('features') + $title() + self::common(true)],
             'testimonials' => ['bi-chat-quote', 'content', self::sectionFields('testimonials') + $title() + self::common(true)],
             'faq'          => ['bi-question-circle', 'content', self::sectionFields('faq') + $title() + self::common(true)],
@@ -345,6 +389,9 @@ final class PageLayout
             'contact_form'     => ['bi-envelope-paper', 'site', self::common(true)],
             'page_links'       => ['bi-list-ul', 'site', $title('Information', 'তথ্য') + self::common(true)],
         ];
+        if (isset(self::SYSTEM[$pageKey])) { // the page's own content (cart, product list ...)
+            $w[self::CONTENT_WIDGET] = ['bi-window', 'site', array_diff_key(self::common(false), ['hide_desktop' => 1, 'hide_tablet' => 1, 'hide_mobile' => 1])];
+        }
         if (isset(PageBlocks::BLOCKS[$pageKey])) {
             $w['block'] = ['bi-puzzle', 'site', [
                 'block' => self::f('select', array_keys(PageBlocks::BLOCKS[$pageKey])),
@@ -377,7 +424,7 @@ final class PageLayout
         if ($key === null) {
             return false;
         }
-        if ($key === 'home' || $key === 'store') {
+        if ($key === 'home' || $key === 'store' || isset(self::SYSTEM[$key])) {
             return true;
         }
         return (bool) preg_match('/^page:[a-z0-9-]{1,180}$/', $key)
@@ -386,7 +433,12 @@ final class PageLayout
 
     public static function pageUrl(string $key): string
     {
+        if ($key === 'product') { // any product shows the layout: the editor opens the best seller
+            $slug = Database::getInstance()->fetchColumn("SELECT slug FROM products WHERE status = 'active' AND deleted_at IS NULL ORDER BY sold_count DESC, id LIMIT 1");
+            return $slug ? url('product/' . rawurlencode((string) $slug)) : url('products');
+        }
         return match (true) {
+            isset(self::SYSTEM[$key]) => url($key),
             $key === 'store' => url('store'),
             str_starts_with($key, 'page:') => url('page/' . substr($key, 5)),
             default => url('/'),
@@ -435,7 +487,7 @@ final class PageLayout
     /** The tree to draw on this request: the draft for the editor / preview, else the published one (null = old design). */
     public static function tree(?string $key): ?array
     {
-        if ($key === null || !($key === 'home' || $key === 'store' || str_starts_with($key, 'page:'))) {
+        if (!self::known($key)) {
             return null;
         }
         $row = self::row($key);
@@ -555,7 +607,83 @@ final class PageLayout
                 $sections[] = $n;
             }
         }
+        if (isset(self::SYSTEM[$key])) {
+            $sections = self::keepContent($sections, $key);
+        }
         return ['v' => 1, 'sections' => $sections];
+    }
+
+    /**
+     * System pages: the "Page content" widget is in the tree exactly once and always visible
+     * (extra copies are dropped, a missing one is added at the end, nothing around it may hide it).
+     */
+    private static function keepContent(array $sections, string $key): array
+    {
+        $found = false;
+        $show = static function (array &$n): void {
+            unset($n['hidden']);
+            foreach (['hide_desktop', 'hide_tablet', 'hide_mobile'] as $k) {
+                if (isset($n['settings'][$k])) {
+                    $n['settings'][$k] = 0;
+                }
+            }
+            foreach (['starts_at', 'ends_at'] as $k) {
+                if (isset($n['settings'][$k])) {
+                    $n['settings'][$k] = '';
+                }
+            }
+        };
+        $visit = static function (array &$list) use (&$visit, &$found, $show): bool {
+            $has = false;
+            foreach ($list as $i => &$n) {
+                if (($n['type'] ?? '') === 'widget') {
+                    if (($n['widget'] ?? '') !== self::CONTENT_WIDGET) {
+                        continue;
+                    }
+                    if ($found) {
+                        unset($list[$i]);
+                        continue;
+                    }
+                    $found = $has = true;
+                    $show($n);
+                } elseif (!empty($n['children']) && $visit($n['children'])) {
+                    $has = true;
+                    $show($n);
+                }
+            }
+            unset($n);
+            $list = array_values($list);
+            return $has;
+        };
+        $visit($sections);
+        if (!$found) {
+            $sections[] = self::contentContainer($key);
+        }
+        return $sections;
+    }
+
+    private static function contentContainer(string $key): array
+    {
+        return self::container([12], [[self::widget(self::CONTENT_WIDGET, [], $key)]], ['margin' => 'none', 'gap' => 'none', 'label' => __('pb_type_page_content')]);
+    }
+
+    /**
+     * A system page (cart, product list ...): its layout with the page's own HTML where the "Page content" widget is.
+     * The content is never lost: when the widget did not print it, it follows the layout.
+     */
+    public static function wrap(string $key, string $content): string
+    {
+        self::$content = $content;
+        self::$contentDone = false;
+        try {
+            $html = self::render($key);
+        } catch (Throwable $e) {
+            error_log('[page layout ' . $key . '] ' . $e->getMessage());
+            $html = '';
+        }
+        $done = self::$contentDone;
+        self::$content = null;
+        return $done ? $html : $html . $content;
     }
 
     private static function cleanId(mixed $id, array &$seen): string
@@ -917,6 +1045,13 @@ final class PageLayout
     private static function widgetHtml(string $type, array $set, string $key, array $ctx): string
     {
         $t = Section::textFn($set);
+        if ($type === self::CONTENT_WIDGET) {
+            if (self::$content === null || self::$contentDone) {
+                return '';
+            }
+            self::$contentDone = true;
+            return self::$content;
+        }
         if ($type === 'block') {
             $blk = (string) ($set['block'] ?? '');
             if (!PageBlocks::has($key, $blk) || !$ctx) {
@@ -998,14 +1133,49 @@ final class PageLayout
                 );
                 return $rows ?: false;
             case 'posts':
+            case 'post_single':
                 $cat = (string) ($set['category'] ?? 'all');
-                $where = "status = 'published' AND published_at <= NOW()" . (in_array($cat, AdminBlogController::CATEGORIES, true) ? ' AND category = :c' : '');
-                $rows = $db->fetchAll(
-                    "SELECT slug, title_en, title_bn, excerpt_en, excerpt_bn, content_en, content_bn, image, category, published_at
-                       FROM blog_posts WHERE {$where} ORDER BY published_at DESC, id DESC LIMIT " . $limit(4, 12),
-                    in_array($cat, AdminBlogController::CATEGORIES, true) ? ['c' => $cat] : []
-                );
+                $where = "status = 'published' AND published_at <= NOW()";
+                $params = [];
+                $cols = 'slug, title_en, title_bn, excerpt_en, excerpt_bn, content_en, content_bn, image, category, published_at, views';
+                if ($type === 'post_single') {
+                    $pick = (string) ($set['post_pick'] ?? 'latest');
+                    if ($pick === 'slug') {
+                        // a full address may be pasted: the last part is the article's own address
+                        $slug = strtolower(trim((string) preg_replace('#^.*/#', '', rtrim(trim((string) ($set['post_slug'] ?? '')), '/'))));
+                        if (!preg_match('/^[a-z0-9-]{1,200}$/', $slug)) {
+                            return false;
+                        }
+                        return $db->fetch("SELECT {$cols} FROM blog_posts WHERE {$where} AND slug = :s", ['s' => $slug]) ?: false;
+                    }
+                    if (in_array($cat, AdminBlogController::CATEGORIES, true)) {
+                        $where .= ' AND category = :c';
+                        $params['c'] = $cat;
+                    }
+                    $order = $pick === 'popular' ? 'views DESC, published_at DESC' : 'published_at DESC, id DESC';
+                    return $db->fetch("SELECT {$cols} FROM blog_posts WHERE {$where} ORDER BY {$order} LIMIT 1", $params) ?: false;
+                }
+                if (in_array($cat, AdminBlogController::CATEGORIES, true)) {
+                    $where .= ' AND category = :c';
+                    $params['c'] = $cat;
+                }
+                $tag = mb_substr(trim((string) ($set['post_tag'] ?? '')), 0, 60);
+                if ($tag !== '') {
+                    $where .= ' AND tags LIKE :t';
+                    $params['t'] = '%' . addcslashes($tag, '%_\\') . '%';
+                }
+                $order = ['popular' => 'views DESC, published_at DESC', 'oldest' => 'published_at ASC, id ASC'][$set['post_sort'] ?? ''] ?? 'published_at DESC, id DESC';
+                $rows = $db->fetchAll("SELECT {$cols} FROM blog_posts WHERE {$where} ORDER BY {$order} LIMIT " . $limit(4, 12), $params);
                 return $rows ?: false;
+            case 'post_cats':
+                $counts = array_column($db->fetchAll("SELECT category, COUNT(*) AS n FROM blog_posts WHERE status = 'published' AND published_at <= NOW() GROUP BY category"), 'n', 'category');
+                $out = [];
+                foreach (AdminBlogController::CATEGORIES as $c) {
+                    if (!empty($counts[$c])) {
+                        $out[$c] = (int) $counts[$c];
+                    }
+                }
+                return $out ?: false;
             case 'slider':
                 if (($set['source'] ?? 'banners') !== 'custom') {
                     $pos = in_array($set['position'] ?? '', Banner::POSITIONS, true) ? $set['position'] : 'home_slider';
@@ -1143,6 +1313,22 @@ final class PageLayout
                 if ($c = self::legacyContainer($r, $key)) {
                     $sections[] = $c;
                 }
+            }
+            return ['v' => 1, 'sections' => $sections];
+        }
+        if (isset(self::SYSTEM[$key])) { // sections above the page content, the content, sections below it
+            $placed = false;
+            foreach (self::legacyRows($key) as $r) {
+                if (!$placed && ($r['position'] ?? '') === 'bottom') {
+                    $sections[] = self::contentContainer($key);
+                    $placed = true;
+                }
+                if ($c = self::legacyContainer($r, $key)) {
+                    $sections[] = $c;
+                }
+            }
+            if (!$placed) {
+                $sections[] = self::contentContainer($key);
             }
             return ['v' => 1, 'sections' => $sections];
         }
@@ -1373,7 +1559,8 @@ final class PageLayout
         $widgets = [];
         foreach (self::widgets($key) as $type => [$icon, $group, $f]) {
             $defaults = self::cleanSettings($f, []);
-            $widgets[$type] = ['icon' => $icon, 'group' => $group, 'label' => __('pb_type_' . $type), 'desc' => __('pb_desc_' . $type), 'fields' => $fields($f), 'defaults' => $defaults];
+            $widgets[$type] = ['icon' => $icon, 'group' => $group, 'label' => __('pb_type_' . $type), 'desc' => __('pb_desc_' . $type), 'fields' => $fields($f), 'defaults' => $defaults]
+                + ($type === self::CONTENT_WIDGET ? ['fixed' => true] : []);
         }
         $db = Database::getInstance();
         $cats = [];

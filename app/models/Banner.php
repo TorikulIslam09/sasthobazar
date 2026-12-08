@@ -4,14 +4,14 @@ declare(strict_types=1);
 /**
  * Storefront banners and the popup.
  * Positions: home_slider (hero carousel), home_middle / home_bottom (home banner rows), category_top (listing pages),
- * sidebar (listing filter column), popup (shown once per day per visitor, after popup_delay seconds).
+ * sidebar (listing filter column). Popups have their own module (Popup model, Admin → Popups).
  * lang = all / en / bn limits a banner to one storefront language. Only active banners inside their schedule show.
  */
 class Banner extends Model
 {
     protected static string $table = 'banners';
 
-    public const POSITIONS = ['home_slider', 'home_middle', 'home_bottom', 'category_top', 'sidebar', 'popup', 'store_slider', 'store_deals'];
+    public const POSITIONS = ['home_slider', 'home_middle', 'home_bottom', 'category_top', 'sidebar', 'store_slider', 'store_deals'];
     public const LANGS = ['all', 'en', 'bn'];
 
     /** Link for an href: full URLs and absolute paths as they are, "products?x=1" relative to the site. */

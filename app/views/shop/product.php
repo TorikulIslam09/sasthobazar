@@ -42,6 +42,10 @@ foreach ($typeRows as $k => [$label, $text, $long]) {
         $info[$k] = [$label, $text];
     }
 }
+// "Sourcing" tab: written per product in the admin product form; no text = no tab
+if (trim((string) ($p['sourcing_info'] ?? '')) !== '') {
+    $info['sourcing'] = [__('srcg_tab'), $p['sourcing_info']];
+}
 
 $avg = (float) $p['rating_avg'];
 $stars = static function (float $r): string {
@@ -275,6 +279,7 @@ $err = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedbac
     </div>
 </div>
 
+<?= ProductPageInfo::render('top') ?>
 <?php if ($info): ?>
     <div class="sb-block sb-info">
         <?php if (count($info) > 1): ?>
@@ -297,6 +302,7 @@ $err = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedbac
     </div>
 <?php endif; ?>
 
+<?= ProductPageInfo::render('bottom') ?>
 <?php if ($alternatives): ?>
     <section class="sb-block">
         <div class="sb-sec-head">

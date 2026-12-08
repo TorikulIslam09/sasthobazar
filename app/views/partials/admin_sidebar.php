@@ -13,6 +13,21 @@ foreach ($reg['modules'] as $module => $def) {
     }
     $groups[$def['group']][$module] = $def;
 }
+// Blog & articles: its own menu item (the screens belong to the Pages module, so they use its permissions)
+if (isset($groups['content']['pages'])) {
+    $groups['content']['blog'] = ['group' => 'content', 'bn' => 'ব্লগ ও আর্টিকেল', 'en' => 'Blog & Articles', 'icon' => 'bi-journal-richtext', 'url' => 'admin/blog'];
+}
+// Popups (promo popups + age verification): next to Banners, same permissions
+if (isset($groups['content']['banners'])) {
+    $withPop = [];
+    foreach ($groups['content'] as $mk => $md) {
+        $withPop[$mk] = $md;
+        if ($mk === 'banners') {
+            $withPop['popups'] = ['group' => 'content', 'bn' => 'পপআপ ও বয়স যাচাই', 'en' => 'Popups & Age Check', 'icon' => 'bi-window-stack', 'url' => 'admin/popups'];
+        }
+    }
+    $groups['content'] = $withPop;
+}
 $badges = AdminNav::badges();
 $isActive = static function (?string $url) use ($current): bool {
     if ($url === null) {

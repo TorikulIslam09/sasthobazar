@@ -140,6 +140,13 @@ $canBulk = $bulkActs && $products;
                     </select>
                 </div>
                 <div class="col-6 col-md-3 col-lg-2">
+                    <select class="form-select form-select-sm" name="photo">
+                        <option value=""><?= e(__('pf_photo')) ?>: <?= e(__('all')) ?></option>
+                        <option value="none" <?= ($filters['photo'] ?? '') === 'none' ? 'selected' : '' ?>><?= e(__('pf_photo_none')) ?></option>
+                        <option value="has" <?= ($filters['photo'] ?? '') === 'has' ? 'selected' : '' ?>><?= e(__('pf_photo_has')) ?></option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-3 col-lg-2">
                     <select class="form-select form-select-sm" name="sort">
                         <?php foreach (array_keys(Product::SORTS) as $s): ?>
                             <option value="<?= e($s) ?>" <?= $filters['sort'] === $s ? 'selected' : '' ?>><?= e(__('sort_' . $s)) ?></option>

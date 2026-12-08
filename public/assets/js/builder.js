@@ -97,6 +97,8 @@
         const l = String(n.settings.label || '').trim();
         return l || (isInnerNode(n.id) ? T.inner : T.container);
     }
+    /** does this item hold the page's own content (cart, product list ...)? It cannot be removed, hidden or copied. */
+    const holdsFixed = (n) => !!n && ((n.type === 'widget' && !!(S.widgets[n.widget] || {}).fixed) || (n.children || []).some(holdsFixed));
     const iconOf = (n) => (n.type === 'widget' ? (S.widgets[n.widget] || {}).icon : n.type === 'column' ? 'bi-layout-three-columns' : 'bi-layout-split');
 
     /* ================================================================ history + saving */
@@ -321,9 +323,11 @@
             if (n.type !== 'container' || isInnerNode(n.id)) html += b('parent', 'bi-arrow-90deg-up', T.select_parent);
             if (n.type === 'column') html += b('add', 'bi-plus-lg', T.add_widget);
             html += b('up', n.type === 'column' ? 'bi-arrow-left' : 'bi-arrow-up', T.move_up) + b('down', n.type === 'column' ? 'bi-arrow-right' : 'bi-arrow-down', T.move_down);
-            html += b('dup', 'bi-copy', T.duplicate);
-            if (n.type !== 'column') html += b('hide', n.hidden ? 'bi-eye-slash' : 'bi-eye', n.hidden ? T.show : T.hide);
-            html += b('del', 'bi-trash3', T.delete);
+            if (!holdsFixed(n)) {
+                html += b('dup', 'bi-copy', T.duplicate);
+                if (n.type !== 'column') html += b('hide', n.hidden ? 'bi-eye-slash' : 'bi-eye', n.hidden ? T.show : T.hide);
+                html += b('del', 'bi-trash3', T.delete);
+            } else html += '<span class="pbe-ov-lock" title="' + esc(T.fixed_part) + '"><i class="bi bi-lock-fill"></i></span>';
             this.sel.dataset.ovFor = n.id;
             this.sel.dataset.ovHidden = String(!!n.hidden);
             this.sel.dataset.kind = n.type;
@@ -458,6 +462,7 @@
         const f = find(id);
         if (!f) return;
         const n = f.node;
+        if (['dup', 'del', 'hide'].includes(a) && holdsFixed(n)) { toast(T.fixed_part, true); return; }
         switch (a) {
             case 'up': if (f.index > 0) change(() => f.list.splice(f.index - 1, 0, f.list.splice(f.index, 1)[0])); break;
             case 'down': if (f.index < f.list.length - 1) change(() => f.list.splice(f.index + 1, 0, f.list.splice(f.index, 1)[0])); break;
@@ -496,12 +501,13 @@
     function copyNode(id) {
         const f = find(id);
         if (!f || f.node.type === 'column') return;
+        if (holdsFixed(f.node)) { toast(T.fixed_part, true); return; }
         try { localStorage.setItem('pbeClip', JSON.stringify(f.node)); toast(T.copied); } catch (e) { /* private mode */ }
     }
     function pasteNode() {
         let n = null;
         try { n = JSON.parse(localStorage.getItem('pbeClip') || 'null'); } catch (e) { n = null; }
-        if (!n || !n.type) { toast(T.nothing_to_paste, true); return; }
+        if (!n || !n.type || holdsFixed(n)) { toast(T.nothing_to_paste, true); return; }
         n = reId(n);
         if (n.type === 'widget') {
             if (!S.widgets[n.widget]) { toast(T.nothing_to_paste, true); return; }
@@ -558,7 +564,7 @@
                 tiles.push(tile({ kind: 'inner' }, 'bi-columns-gap', T.inner, ''));
             }
             for (const [type, w] of Object.entries(S.widgets)) {
-                if (w.group === g) tiles.push(tile({ kind: 'new', widget: type }, w.icon, w.label, w.desc));
+                if (w.group === g && !w.fixed) tiles.push(tile({ kind: 'new', widget: type }, w.icon, w.label, w.desc));
             }
             if (!tiles.length) continue;
             box.append(h('div', { class: 'pbe-wgroup' }, h('div', { class: 'pbe-wgroup-title' }, label), h('div', { class: 'pbe-tiles' }, tiles)));
@@ -606,9 +612,9 @@
                 h('button', { type: 'button', class: c.id === n.id ? 'on' : '', onclick: () => select(c.id, true) }, nameOf(c))])),
             h('div', { class: 'pbe-p-title' }, icon(iconOf(n)), h('b', null, nameOf(n)),
                 h('span', { class: 'ms-auto d-flex gap-1' },
-                    n.type !== 'column' ? btn('bi-clipboard', T.copy, () => copyNode(n.id)) : null,
-                    btn('bi-copy', T.duplicate, () => act('dup', n.id)),
-                    btn('bi-trash3', T.delete, () => act('del', n.id), 'is-danger'),
+                    n.type !== 'column' && !holdsFixed(n) ? btn('bi-clipboard', T.copy, () => copyNode(n.id)) : null,
+                    holdsFixed(n) ? null : btn('bi-copy', T.duplicate, () => act('dup', n.id)),
+                    holdsFixed(n) ? null : btn('bi-trash3', T.delete, () => act('del', n.id), 'is-danger'),
                     btn('bi-x-lg', 'Esc', () => select(null))))));
         if (n.type === 'widget' && S.widgets[n.widget].desc) box.append(h('p', { class: 'pbe-p-desc' }, S.widgets[n.widget].desc));
         if (tabs.length > 1) {
@@ -775,7 +781,13 @@
 
     /* ================================================================ Design panel (any CSS property, per device) */
     let dev = 'd';
-    const openGroups = new Set(['layout', 'spacing']);
+    const openGroups = new Set(['spacing']);
+    /** what people type → a CSS value: Bangla digits, "20 px", "20PX" all work */
+    const tidy = (v) => String(v).replace(/[০-৯]/g, (c) => '০১২৩৪৫৬৭৮৯'.indexOf(c)).trim()
+        .replace(/^(-?[\d.]+)\s+(px|%|em|rem|vh|vw|vmin|vmax|ch|fr)$/i, '$1$2').replace(/^(-?[\d.]+)(PX|EM|REM|VH|VW|VMIN|VMAX|CH|FR)$/, (m, n, u) => n + u.toLowerCase());
+    const LEN_RE = /^(-?\d{1,5}(\.\d{1,3})?(px|%|em|rem|vh|vw|vmin|vmax|ch|fr)?|auto|none|fit-content|max-content|min-content|calc\([0-9a-z%+\-*\/.\s()]{1,80}\))$/i;
+    /** is this a value the server keeps? (wrong ones are marked red instead of vanishing silently) */
+    const lenOk = (v, neg) => v === '' || (LEN_RE.test(v) && (neg || !v.startsWith('-')));
     const FLEXISH = ['flex', 'inline-flex', 'grid'];
     /** property => which "display" values of the item itself show it (the rest always show) */
     const NEEDS = {
@@ -801,14 +813,12 @@
         wrap.append(h('div', { class: 'pbe-dev' }, Object.entries(S.design.devices).map(([k, l]) => {
             const used = Object.keys(((s.design || {})[k]) || {}).length;
             return h('button', { type: 'button', class: k === dev ? 'on' : '', title: l, onclick: () => {
-                dev = k;
                 const b = $('[data-pbe-device="' + { d: 'desktop', t: 'tablet', m: 'mobile' }[k] + '"]');
-                if (b) b.click();
-                renderPanel();
+                if (b) b.click(); else { dev = k; renderPanel(); }
             } }, icon({ d: 'bi-laptop', t: 'bi-tablet', m: 'bi-phone' }[k]), ' ', l, used ? h('span', { class: 'pbe-dev-n' }, used) : null);
         })));
-        if (dev !== 'd') wrap.append(h('div', { class: 'pbe-help mb-2' }, T.d_hint_dev));
-        for (const g of S.design.groups) {
+        wrap.append(h('div', { class: 'pbe-help mb-2 pbe-dev-note is-' + dev }, icon({ d: 'bi-laptop', t: 'bi-tablet', m: 'bi-phone' }[dev]), ' ', T['d_note_' + dev]));
+        for (const g of S.design.groups.slice().sort((a, b) => (b.key === 'spacing') - (a.key === 'spacing'))) {
             const count = g.props.filter((x) => val(x.p) !== '').length;
             const det = h('details', { class: 'pbe-group pbe-dgroup' }, h('summary', null, g.label, count ? h('span', { class: 'pbe-dev-n' }, count) : null,
                 count ? h('button', { type: 'button', class: 'pbe-dreset', title: T.d_reset, onclick: (e) => {
@@ -857,7 +867,13 @@
                         transform: 'rotate(-2deg) scale(1.02)', transition: 'all .3s' }[x.p] || '' }[x.type] || '';
                 input = h('input', { class: 'form-control form-control-sm', id, value: val(x.p), placeholder: ph ? '↳ ' + ph : hint, list: listId, maxlength: 190,
                     type: x.type === 'int' || x.type === 'num' ? 'number' : 'text', step: x.type === 'num' ? (x.p === 'opacity' ? '0.05' : '0.1') : null });
-                input.addEventListener('input', () => put(x.p, input.value.trim(), { delay: 700 }));
+                input.addEventListener('input', () => {
+                    const v = x.type === 'len' || x.type === 'lenn' ? tidy(input.value) : input.value.trim();
+                    const ok = !(x.type === 'len' || x.type === 'lenn') || lenOk(v, x.type === 'lenn');
+                    input.classList.toggle('is-invalid', !ok);
+                    input.title = ok ? '' : T.d_bad_len;
+                    if (ok) put(x.p, v, { delay: 700 });
+                });
             }
             row.append(input);
             return row;
@@ -876,7 +892,11 @@
                 const inp = h('input', { class: 'form-control form-control-sm' + (val(p) !== '' ? ' is-set' : ''), value: val(p), placeholder: inh(p) || '–', maxlength: 40, title: p, 'aria-label': p });
                 ins[side] = inp;
                 inp.addEventListener('input', () => {
-                    const v = inp.value.trim();
+                    const v = tidy(inp.value);
+                    const ok = lenOk(v, kind === 'margin');
+                    inp.classList.toggle('is-invalid', !ok);
+                    inp.title = ok ? p : T.d_bad_len;
+                    if (!ok) return;
                     if (linked) {
                         SIDES.forEach((o) => { if (o !== side) ins[o].value = inp.value; });
                         edit(n.id + ':d:' + dev + ':' + kind, () => {
@@ -1088,6 +1108,9 @@
     $$('[data-pbe-device]').forEach((b) => b.addEventListener('click', () => {
         $$('[data-pbe-device]').forEach((x) => x.classList.toggle('on', x === b));
         $('#pbeFrameWrap').dataset.device = b.dataset.pbeDevice;
+        // the Design panel edits the screen size you are looking at (values typed now belong to this size)
+        const d = { desktop: 'd', tablet: 't', mobile: 'm' }[b.dataset.pbeDevice] || 'd';
+        if (d !== dev) { dev = d; renderPanel(); }
         setTimeout(() => ov.update(), 350);
     }));
     $('[data-pbe-undo]').addEventListener('click', undo);

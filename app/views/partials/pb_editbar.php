@@ -3,7 +3,7 @@
 if (empty($secKey) || !PageEditor::allowed() || PageRevision::preview() !== null || LivePreview::section() !== null || PageLayout::mode() !== '') {
     return;
 }
-if (in_array($secKey, ['home', 'store'], true) || str_starts_with($secKey, 'page:')): // built with the visual page builder ?>
+if (in_array($secKey, ['home', 'store'], true) || PageLayout::isSystem($secKey) || str_starts_with($secKey, 'page:')): // built with the visual page builder ?>
     <a class="pbx-open" href="<?= e(url('admin/builder/edit?page=' . rawurlencode($secKey))) ?>"><i class="bi bi-pencil-square"></i> <?= e(__('pbx_edit_page')) ?></a>
 <?php return; endif;
 if (!PageEditor::active()): ?>

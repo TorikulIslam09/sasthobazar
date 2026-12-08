@@ -10,6 +10,7 @@ $groups = [
         'general'   => ['admin/settings/general', 'bi-shop-window', __('set_general'), 'settings.view'],
         'orders'    => ['admin/settings/orders', 'bi-credit-card', __('set_orders_payments'), 'settings.view'],
         'checkout'  => ['admin/settings/checkout', 'bi-bag-check', __('set_checkout'), 'settings.view'],
+        'product_page' => ['admin/settings/product-page', 'bi-info-circle', __('ppi_nav'), 'settings.view'],
         'watermark' => ['admin/settings/watermark', 'bi-droplet-half', __('set_watermark'), 'settings.view'],
         'seo'       => ['admin/settings/seo', 'bi-search-heart', __('seo_tool_title'), 'settings.view'],
     ],

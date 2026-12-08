@@ -28,7 +28,7 @@ foreach (['saving', 'saved', 'save_failed', 'failed', 'live', 'unpublished', 'no
           'products_none', 'add_item', 'item', 'copied', 'pasted', 'nothing_to_paste', 'confirm_template', 'confirm_legacy', 'confirm_revision',
           'confirm_unpublish', 'unpublished_done', 'show_page_too', 'loaded', 'no_revisions', 'load', 'by', 'chosen', 'select_all', 'clear',
           'copy', 'paste', 'leave', 'widgets_where', 'col_w', 'col_wt', 'col_wm', 'icons', 'html_code', 'rich_text', 'canvas_old',
-          'd_reset', 'd_link', 'd_margin', 'd_padding', 'd_hint_dev', 'css_bad'] as $k) {
+          'd_reset', 'd_link', 'd_margin', 'd_padding', 'd_hint_dev', 'css_bad', 'd_note_d', 'd_note_t', 'd_note_m', 'd_bad_len', 'fixed_part'] as $k) {
     $t[$k] = __('pbe_' . $k);
 }
 $data = [

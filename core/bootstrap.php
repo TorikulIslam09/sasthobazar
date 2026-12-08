@@ -84,6 +84,28 @@ set_exception_handler(static function (Throwable $e) use ($debug): void {
 /* ---------- Base path (URL prefix of the project root, e.g. "/sasthobazar") ---------- */
 define('BASE_PATH', IS_CLI ? '' : detect_base_path());
 
+/* ---------- One address per page (search engines must not find copies of the site) ----------
+ * www.example.com → example.com, /public/... → /..., /index.php → /  (301). Only on a real domain, only for page views. */
+if (!IS_CLI && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
+    $oneHost = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+    $oneUri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+    $isLocal = $oneHost === '' || !preg_match('/^[a-z0-9.\-]+$/', $oneHost) || !str_contains($oneHost, '.')
+        || preg_match('/^[\d.]+$|\.(test|local|localhost)$/', $oneHost);
+    if (!$isLocal) {
+        $to = preg_replace('#^/public(?=/|\?|$)#', '', $oneUri) ?? $oneUri;
+        $to = preg_replace('#^/index\.php(?=\?|$)#', '/', $to) ?? $to;
+        if ($to === '' || $to[0] !== '/') {
+            $to = '/' . $to;
+        }
+        $host = preg_replace('/^www\./', '', $oneHost);
+        if ($to !== $oneUri || $host !== $oneHost) {
+            header('Location: https://' . $host . $to, true, 301);
+            exit;
+        }
+    }
+    unset($oneHost, $oneUri, $isLocal, $to, $host);
+}
+
 /* ---------- Installed? ---------- */
 define('IS_INSTALLED', is_file(CONFIG_PATH . '/installed.lock'));
 if (!IS_INSTALLED && !IS_CLI && !defined('SKIP_INSTALL_CHECK')) {

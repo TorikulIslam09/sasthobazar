@@ -243,6 +243,17 @@ $router->group(['guard' => 'admin'], function (Router $r) {
         $r->post('/{id:\d+}/toggle', 'AdminBannerController@toggle', ['permission' => 'banners.edit']);
         $r->post('/{id:\d+}/delete', 'AdminBannerController@destroy', ['permission' => 'banners.delete']);
     });
+    // Popups: promotional / banner popups and age verification (banners.* permissions)
+    $r->group(['prefix' => '/popups'], function (Router $r) {
+        $r->get('/', 'AdminPopupController@index', ['permission' => 'banners.view']);
+        $r->get('/create', 'AdminPopupController@create', ['permission' => 'banners.create']);
+        $r->post('/', 'AdminPopupController@store', ['permission' => 'banners.create']);
+        $r->post('/settings', 'AdminPopupController@saveSettings', ['permission' => 'banners.edit']);
+        $r->get('/{id:\d+}/edit', 'AdminPopupController@edit', ['permission' => 'banners.edit']);
+        $r->post('/{id:\d+}', 'AdminPopupController@update', ['permission' => 'banners.edit']);
+        $r->post('/{id:\d+}/toggle', 'AdminPopupController@toggle', ['permission' => 'banners.edit']);
+        $r->post('/{id:\d+}/delete', 'AdminPopupController@destroy', ['permission' => 'banners.delete']);
+    });
     // Named sliders (each with its own slides; slides use the banner form with ?slider=ID)
     $r->group(['prefix' => '/sliders'], function (Router $r) {
         $r->get('/', 'AdminSliderController@index', ['permission' => 'banners.view']);
@@ -264,6 +275,8 @@ $router->group(['guard' => 'admin'], function (Router $r) {
     $r->post('/settings/orders', 'AdminSettingController@update', ['permission' => 'settings.edit']);
     $r->get('/settings/checkout', 'AdminSettingController@checkout', ['permission' => 'settings.view']);
     $r->post('/settings/checkout', 'AdminSettingController@saveCheckout', ['permission' => 'settings.edit']);
+    $r->get('/settings/product-page', 'AdminSettingController@productPage', ['permission' => 'settings.view']);
+    $r->post('/settings/product-page', 'AdminSettingController@saveProductPage', ['permission' => 'settings.edit']);
     $r->get('/settings/watermark', 'AdminWatermarkController@index', ['permission' => 'settings.view']);
     $r->post('/settings/watermark', 'AdminWatermarkController@save', ['permission' => 'settings.edit']);
     $r->get('/settings/watermark/preview', 'AdminWatermarkController@preview', ['permission' => 'settings.view']);

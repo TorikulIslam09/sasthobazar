@@ -32,6 +32,7 @@ $fieldLabels = [
     'min_order_qty' => __('min_order_qty'), 'max_order_qty' => __('max_order_qty'),
     'low_stock_threshold' => __('low_stock_alert'), 'weight_grams' => __('weight_grams'),
     'source_type' => __('src_title'), 'source_name' => __('src_name'), 'source_ref' => __('src_ref'), 'source_notes' => __('src_notes'),
+    'sourcing_info' => __('srcg_tab'),
 ];
 foreach (ProductType::fields($v('product_type')) as $tf) { // labels of the chosen type's fields
     $fieldLabels[ProductType::inputName($tf)] = ProductType::fieldLabel($tf);
@@ -197,6 +198,16 @@ $variantRow = static function ($i, array $r) use ($vcls, $verr): string {
                 <div class="card-body">
                     <textarea class="<?= $cls('description') ?>" id="description" name="description" rows="7" maxlength="60000" aria-label="<?= e(__('description')) ?>" placeholder="<?= e(__('ph_description')) ?>"><?= e($v('description')) ?></textarea>
                     <?= $err('description') ?>
+                </div>
+            </div>
+
+            <!-- Sourcing (shown to customers as a tab on the product page) -->
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-white fw-semibold"><i class="bi bi-globe-asia-australia"></i> <?= e(__('srcg_title')) ?></div>
+                <div class="card-body">
+                    <textarea class="<?= $cls('sourcing_info') ?>" id="sourcing_info" name="sourcing_info" rows="4" maxlength="5000" aria-label="<?= e(__('srcg_tab')) ?>" placeholder="<?= e(__('srcg_ph')) ?>"><?= e($v('sourcing_info')) ?></textarea>
+                    <?= $err('sourcing_info') ?>
+                    <div class="form-text"><?= e(__('srcg_help')) ?></div>
                 </div>
             </div>
 

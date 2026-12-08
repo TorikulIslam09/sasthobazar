@@ -104,6 +104,9 @@ class Product extends Model
         if (in_array($f['cod'] ?? '', ['0', '1'], true)) {
             $where[] = 'p.cod_available = ' . (int) $f['cod'];
         }
+        if (($f['photo'] ?? '') !== '') { // products without / with their own photo
+            $where[] = (($f['photo'] === 'none') ? 'NOT ' : '') . 'EXISTS (SELECT 1 FROM product_images pim WHERE pim.product_id = p.id)';
+        }
         if (($f['stock'] ?? '') === 'out') {
             $where[] = 'p.track_stock = 1 AND p.stock_qty <= 0';
         } elseif (($f['stock'] ?? '') === 'low') {
