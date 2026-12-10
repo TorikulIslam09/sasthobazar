@@ -182,7 +182,8 @@ $pill = static function (string $module, string $href, string $icon, string $tit
         if ($dxSet && DataExchange::canExport($dxSet)) {
             $content = '<div class="d-flex justify-content-end gap-2 mb-2 dx-bar">'
                 . '<a class="btn btn-outline-secondary btn-sm" href="' . e(url('admin/data/' . $dxSet['key'] . '/export')) . '" data-no-modal><i class="bi bi-download"></i> ' . e(__('export_csv')) . '</a>'
-                . (DataExchange::canImport($dxSet) ? '<a class="btn btn-outline-secondary btn-sm" href="' . e(url('admin/data/' . $dxSet['key'] . '/import')) . '"><i class="bi bi-upload"></i> ' . e(__('import_csv')) . '</a>' : '')
+                . (DataExchange::canImport($dxSet) ? '<a class="btn btn-outline-secondary btn-sm" href="' . e(url(DataExchange::links($dxSet['key'])['import'])) . '"><i class="bi bi-upload"></i> ' . e(__('import_csv')) . '</a>' : '')
+                . (!DataExchange::canImport($dxSet) && !empty($dxSet['own']['import']) && can($dxSet['module'] . '.create') ? '<a class="btn btn-outline-secondary btn-sm" href="' . e(url($dxSet['own']['import'])) . '"><i class="bi bi-upload"></i> ' . e(__('import_csv')) . '</a>' : '')
                 . '</div>' . $content;
         }
         ?>

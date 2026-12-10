@@ -12,6 +12,7 @@ class AdminAiChatController extends Controller
         'ai_welcome' => 'string', 'ai_staff_hours' => 'string', 'ai_instructions' => 'text',
         'ai_api_key' => 'string', 'wa_phone_number_id' => 'string', 'wa_access_token' => 'string', 'wa_app_secret' => 'string',
         'wa_verify_token' => 'string', 'wa_api_version' => 'string',
+        'chat_wa_button' => 'bool', 'chat_wa_number' => 'string', 'chat_messenger_button' => 'bool', 'chat_messenger_page' => 'string',
     ];
     private const SECRETS = ['ai_api_key', 'wa_access_token', 'wa_app_secret'];
 
@@ -219,6 +220,23 @@ class AdminAiChatController extends Controller
         }
         if (($in['ai_engine'] ?? '') === 'claude' && trim((string) ($in['ai_api_key'] ?? '')) === '' && (trim((string) setting('ai_api_key', '')) === '' || !empty($in['clear_ai_api_key']))) {
             $errors['ai_api_key'] = __('aic_key_needed');
+        }
+        // Messenger: accept the page link (facebook.com/name, m.me/name, profile.php?id=123) or just the name / id
+        $pg = trim((string) ($in['chat_messenger_page'] ?? ''));
+        if ($pg !== '') {
+            if (preg_match('~[?&]id=(\d{5,30})~', $pg, $m)) {
+                $pg = $m[1];
+            } elseif (preg_match('~^(?:https?://)?(?:www\.|m\.|web\.)?(?:facebook\.com|fb\.com|m\.me)/(?:pg/)?([A-Za-z0-9.]{3,80})/?~i', $pg, $m)) {
+                $pg = $m[1];
+            }
+            if (!preg_match('/^[A-Za-z0-9.]{3,80}$/', $pg) || in_array(strtolower($pg), ['profile.php', 'pages', 'groups'], true)) {
+                $errors['chat_messenger_page'] = __('aic_messenger_bad');
+            }
+            $in['chat_messenger_page'] = $pg;
+        }
+        $wn = trim((string) ($in['chat_wa_number'] ?? ''));
+        if ($wn !== '' && wa_link($wn) === '') {
+            $errors['chat_wa_number'] = __('v_phone');
         }
         if ($errors) {
             $_SESSION['_errors'] = $errors;

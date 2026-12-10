@@ -19,7 +19,7 @@
         <div class="text-center"><?= Barcode::code128Svg($code, 55, 1.5) ?></div>
         <div class="box"><b><?= e(__('ship_to')) ?>:</b> <span class="big"><?= e($sh['shipping_name']) ?></span><br>
             <b><?= e($sh['shipping_phone']) ?></b><br><?= e($sh['shipping_address']) ?><br><?= e($sh['area']) ?><?= $sh['postcode'] ? ' - ' . e($sh['postcode']) : '' ?></div>
-        <div class="box"><b><?= e(__('ship_from')) ?>:</b> <?= e($sh['shop_name'] ?? __('app_name')) ?> · <?= e($sh['pickup_phone'] ?: ($sh['vendor_phone'] ?? setting('contact_phone', ''))) ?><br><?= e($sh['vendor_address'] ?? (setting('store_pickup_address', '') ?: setting('contact_address', ''))) ?></div>
+        <div class="box"><b><?= e(__('ship_from')) ?>:</b> <?php $pk = Shipment::pickup($sh); ?><?= e($pk['name']) ?> · <?= e($pk['phone']) ?><br><?= e($pk['address']) ?></div>
         <div class="d-flex justify-content-between">
             <span><?= e(__('sub_order')) ?>: <b><?= e($sh['sub_order_no']) ?></b></span>
             <span><?= e(num((int) $sh['items'])) ?> <?= e(__('items')) ?> · <?= e(number_format(max(0, (int) $sh['weight_grams']) / 1000, 2)) ?> kg</span>

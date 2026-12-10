@@ -3,6 +3,7 @@
 $opt = static fn(string $k) => !empty($options[$k]) ? 'checked' : '';
 $imp = $set['import'];
 $back = $set['url'] ?? 'admin/data';
+$dx = DataExchange::links($key);
 $hint = static function (string $rule): string {
     [$t, $a] = array_pad(explode(':', $rule, 2), 2, '');
     return match ($t) {
@@ -12,7 +13,7 @@ $hint = static function (string $rule): string {
 };
 ?>
 <h1 class="h4 mb-3">
-    <a href="<?= e(url('admin/data')) ?>" class="text-decoration-none text-muted"><i class="bi bi-arrow-left"></i></a>
+    <a href="<?= e(url($back)) ?>" class="text-decoration-none text-muted"><i class="bi bi-arrow-left"></i></a>
     <?= e($title) ?>
 </h1>
 
@@ -61,7 +62,7 @@ $hint = static function (string $rule): string {
 
 <div class="row g-3">
     <div class="col-lg-5">
-        <form method="post" action="<?= e(url('admin/data/' . $key . '/import')) ?>" enctype="multipart/form-data" class="card border-0 shadow-sm" novalidate>
+        <form method="post" action="<?= e(url($dx['import'])) ?>" enctype="multipart/form-data" class="card border-0 shadow-sm" novalidate>
             <?= csrf_field() ?>
             <div class="card-body">
                 <label class="form-label" for="file"><?= e(__('csv_file')) ?> *</label>
@@ -80,7 +81,7 @@ $hint = static function (string $rule): string {
             </div>
             <div class="card-footer bg-white d-flex flex-wrap gap-2">
                 <button class="btn btn-brand"><i class="bi bi-upload"></i> <?= e(__('import_start')) ?></button>
-                <a class="btn btn-outline-secondary" href="<?= e(url('admin/data/' . $key . '/template')) ?>" data-no-modal><i class="bi bi-file-earmark-arrow-down"></i> <?= e(__('limp_template')) ?></a>
+                <a class="btn btn-outline-secondary" href="<?= e(url($dx['template'])) ?>" data-no-modal><i class="bi bi-file-earmark-arrow-down"></i> <?= e(__('limp_template')) ?></a>
                 <a class="btn btn-outline-secondary" href="<?= e(url('admin/data/' . $key . '/export')) ?>" data-no-modal><i class="bi bi-download"></i> <?= e(__('limp_export_current')) ?></a>
             </div>
         </form>

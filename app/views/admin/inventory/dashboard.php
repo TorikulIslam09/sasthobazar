@@ -7,8 +7,8 @@ $s = $summary;
 $vq = $vendor !== '' ? '&vendor=' . urlencode($vendor) : '';
 $margin = $s['sale_value'] > 0 ? ($s['sale_value'] - $s['cost_value']) / $s['sale_value'] * 100 : 0;
 $tile = static function (string $icon, string $color, string $label, string $value, string $sub = '', ?string $href = null): string {
-    $inner = '<div class="d-flex align-items-center gap-3"><span class="stat-icon bg-' . $color . '-subtle text-' . $color . '"><i class="bi ' . $icon . '"></i></span>'
-        . '<div class="min-w-0"><div class="small text-muted">' . e($label) . '</div><div class="fs-5 fw-semibold text-nowrap">' . e($value) . '</div>'
+    $inner = '<div class="d-flex flex-column flex-sm-row align-items-start align-items-sm-center gap-2 gap-sm-3"><span class="stat-icon bg-' . $color . '-subtle text-' . $color . '"><i class="bi ' . $icon . '"></i></span>'
+        . '<div class="min-w-0"><div class="small text-muted">' . e($label) . '</div><div class="fs-5 fw-semibold text-break lh-sm">' . e($value) . '</div>'
         . ($sub !== '' ? '<div class="small text-muted text-truncate">' . e($sub) . '</div>' : '') . '</div></div>';
     return '<div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100' . ($href ? ' card-link' : '') . '"><div class="card-body">'
         . ($href ? '<a class="stretched-link text-reset text-decoration-none" href="' . e($href) . '">' . $inner . '</a>' : $inner) . '</div></div></div>';

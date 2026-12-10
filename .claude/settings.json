@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -n 'tab\\\\|sort\\\\|Storefront::cards\\\\|$products' app/views/shop/store.php)",
+      "Bash(/c/xampp/mysql/bin/mysql -uroot --host=127.0.0.1 sasthobazar -N -e \"SELECT \\\\`key\\\\`, value FROM settings WHERE \\\\`key\\\\` LIKE '%approv%'\")",
+      "Bash(/c/xampp/mysql/bin/mysql -uroot --host=127.0.0.1 sasthobazar -N -e \"SELECT id,status,deleted_at,vendor_id FROM products WHERE id IN \\(64,71,60\\); SELECT o.status, o.created_at FROM orders o JOIN order_items oi ON oi.order_id=o.id WHERE oi.product_id IN \\(64,71,60\\)\")",
+      "Bash(sed -i '70s/if \\(!empty\\($f\\\\['\\\\''discounted'\\\\''\\\\]\\) \\\\&\\\\& $ctxType !== '\\\\''section'\\\\''\\) {/if \\(!empty\\($f['\\\\''discounted'\\\\'']\\) \\\\&\\\\& $ctxType !== '\\\\''section'\\\\'' \\\\&\\\\& \\($tab ?? '\\\\'''\\\\''\\) !== '\\\\''offers'\\\\''\\) {/' app/views/shop/listing.php)",
+      "Bash(php -l app/views/shop/listing.php)",
+      "Bash(curl -s \"http://127.0.0.1:8097/seller/demo-pharmacy-dhanmondi?tab=offers\")",
+      "Bash(/c/xampp/mysql/bin/mysql -uroot --host=127.0.0.1 sasthobazar -N -e \"SHOW COLUMNS FROM shipments\")",
+      "Bash(/c/xampp/mysql/bin/mysql -uroot --host=127.0.0.1 sasthobazar -N -e \"SHOW COLUMNS FROM vendors\")"
+    ]
+  }
+}

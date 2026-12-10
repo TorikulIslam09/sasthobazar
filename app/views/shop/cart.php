@@ -122,3 +122,12 @@ $freeShipLeft = $freeShipAt === null ? null : (float) max(0.0, round($freeShipAt
         <?php endif; ?>
     </aside>
 </div>
+<?php $grand = $totals['subtotal'] - $totals['discount_total'] + $totals['vat_added']; ?>
+<div class="sb-cart-bar">
+    <div><small><?= e(__('total')) ?> · <?= e(__('n_items', ['n' => num($cart['items'])])) ?></small><b><?= e(money($grand)) ?></b></div>
+    <?php if ($cart['has_problems'] || $totals['subtotal'] < $min): ?>
+        <button class="btn btn-primary" disabled><?= e(__('proceed_checkout')) ?></button>
+    <?php else: ?>
+        <a class="btn btn-primary" href="<?= e(url('checkout')) ?>"><?= e(__('proceed_checkout')) ?> <i class="bi bi-arrow-right"></i></a>
+    <?php endif; ?>
+</div>

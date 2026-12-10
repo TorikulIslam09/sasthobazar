@@ -258,6 +258,12 @@ $router->group(['guard' => 'admin'], function (Router $r) {
     $r->get('/data/{key:[a-z_]+}/import', 'AdminDataController@importForm');
     $r->post('/data/{key:[a-z_]+}/import', 'AdminDataController@import');
     $r->get('/data/{key:[a-z_]+}/template', 'AdminDataController@template');
+    // the same import, opened from inside each module (admin/coupons/import, admin/finance/investors/import ...)
+    foreach (DataExchange::moduleImports() as $dxKey => $dxPath) {
+        $r->get('/' . $dxPath . '/import', static fn() => (new AdminDataController())->importForm($dxKey));
+        $r->post('/' . $dxPath . '/import', static fn() => (new AdminDataController())->import($dxKey));
+        $r->get('/' . $dxPath . '/import-template', static fn() => (new AdminDataController())->template($dxKey));
+    }
     // Popups: promotional / banner popups and age verification (banners.* permissions)
     $r->group(['prefix' => '/popups'], function (Router $r) {
         $r->get('/', 'AdminPopupController@index', ['permission' => 'banners.view']);
@@ -444,6 +450,7 @@ $router->group(['guard' => 'admin'], function (Router $r) {
     });
     $r->get('/reviews', 'AdminReviewController@index', ['permission' => 'reviews.view']);
     $r->post('/reviews/moderate', 'AdminReviewController@moderate', ['permission' => 'reviews.moderate']);
+    $r->post('/reviews/{id:\d+}/update', 'AdminReviewController@update', ['permission' => 'reviews.moderate']);
     $r->post('/reviews/settings', 'AdminReviewController@settings', ['permission' => 'reviews.moderate']);
     // Vendor types (Pharmacy, Grocery, Beauty ...): sign-up documents, rules, default commission
     $r->get('/store-sections', 'AdminStoreSectionController@index', ['permission' => 'store_sections.view']);
@@ -527,6 +534,9 @@ $router->group(['guard' => 'admin'], function (Router $r) {
         // expenses
         $r->get('/expenses', 'FinExpenseController@index', ['permission' => 'expenses.view']);
         $r->get('/expenses/create', 'FinExpenseController@create', ['permission' => 'expenses.create']);
+        $r->get('/expenses/import', 'FinExpenseController@importForm', ['permission' => 'expenses.create']);
+        $r->post('/expenses/import', 'FinExpenseController@import', ['permission' => 'expenses.create']);
+        $r->get('/expenses/import-template', 'FinExpenseController@importTemplate', ['permission' => 'expenses.create']);
         $r->post('/expenses', 'FinExpenseController@store', ['permission' => 'expenses.create']);
         $r->get('/expenses/{id:\d+}', 'FinExpenseController@show', ['permission' => 'expenses.view']);
         $r->get('/expenses/{id:\d+}/receipt', 'FinExpenseController@receipt', ['permission' => 'expenses.view']);
@@ -580,6 +590,7 @@ $router->group(['guard' => 'admin'], function (Router $r) {
         $r->post('/sync', 'AdminShipmentController@syncAll', ['permission' => 'shipments.edit']);
         $r->get('/{id:\d+}', 'AdminShipmentController@show', ['permission' => 'shipments.view']);
         $r->post('/{id:\d+}/book', 'AdminShipmentController@book', ['permission' => 'shipments.create']);
+        $r->post('/{id:\d+}/pickup', 'AdminShipmentController@pickup', ['permission' => 'shipments.edit']);
         $r->post('/{id:\d+}/cancel', 'AdminShipmentController@cancel', ['permission' => 'shipments.edit']);
         $r->post('/{id:\d+}/sync', 'AdminShipmentController@sync', ['permission' => 'shipments.edit']);
         $r->post('/{id:\d+}/status', 'AdminShipmentController@status', ['permission' => 'shipments.edit']);

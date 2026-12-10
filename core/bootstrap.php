@@ -174,7 +174,7 @@ if (!headers_sent()) {
     $add = static fn(string $k) => $extra[$k] ? ' ' . implode(' ', $extra[$k]) : '';
     header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net" . $add('script') . "; "
         . "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com" . $add('script') . "; font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net" . $add('script') . "; "
-        . "img-src 'self' data: blob: https:" . $add('img') . "; connect-src 'self'" . $add('connect') . "; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com" . $add('frame') . "; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'");
+        . "img-src 'self' data: blob: https:" . $add('img') . "; connect-src 'self'" . $add('connect') . "; media-src 'self' https:; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com" . $add('frame') . "; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'");
     if (IS_HTTPS) {
         header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
     }

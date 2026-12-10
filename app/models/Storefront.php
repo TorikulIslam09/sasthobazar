@@ -27,6 +27,14 @@ class Storefront
         'rating'     => 'p.rating_avg DESC, p.rating_count DESC, p.id DESC',
     ];
 
+    /** Orders that count as a sale (not cancelled / failed / returned). */
+    private const SOLD = "o.status NOT IN ('cancelled', 'failed', 'returned')";
+    /** Extra orders used by the seller page tabs (not shown in the sort menu). */
+    public const TAB_SORTS = [
+        'last_sold'    => "(SELECT MAX(o.created_at) FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE oi.product_id = p.id AND " . self::SOLD . ") DESC, p.id DESC",
+        'most_ordered' => "(SELECT COALESCE(SUM(oi.quantity), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE oi.product_id = p.id AND " . self::SOLD . ") DESC, p.sold_count DESC, p.id DESC",
+    ];
+
     private const BASE_PRICE = 'COALESCE(dv.price, p.price)';
     private const MRP = 'GREATEST(COALESCE(dv.mrp, p.mrp), COALESCE(dv.price, p.price))';
 
@@ -246,6 +254,13 @@ class Storefront
         if ($use('discounted')) {
             $w[] = $price . ' < ' . self::MRP;
         }
+        if ($use('ordered')) { // ordered at least once (seller page tabs)
+            $w[] = 'EXISTS (SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE oi.product_id = p.id AND ' . self::SOLD . ')';
+        }
+        if ($use('sold_days')) { // sold in the last N days
+            $w[] = 'EXISTS (SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE oi.product_id = p.id AND ' . self::SOLD
+                . ' AND o.created_at >= NOW() - INTERVAL ' . max(1, min(365, (int) $f['sold_days'])) . ' DAY)';
+        }
         if ($use('flash_sale')) {
             $k = self::p();
             $w[] = "EXISTS (SELECT 1 FROM flash_sale_items x WHERE x.flash_sale_id = :{$k} AND x.product_id = p.id)";
@@ -344,7 +359,7 @@ class Storefront
         if ($sort === 'relevance') {
             $order = self::relevanceOrder((string) ($f['q'] ?? ''), $params);
         } else {
-            $order = self::SORTS[$sort] ?? self::SORTS['popular'];
+            $order = self::SORTS[$sort] ?? self::TAB_SORTS[$sort] ?? self::SORTS['popular'];
         }
         $limit = max(1, min(100, $limit));
         $offset = max(0, $offset);

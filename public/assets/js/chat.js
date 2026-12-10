@@ -4,6 +4,13 @@
     var root = document.getElementById('sbChat');
     if (!root) { return; }
     var box = root.querySelector('.sb-chat-box');
+    var fab0 = root.querySelector('.sb-chat-fab');
+    if (root.dataset.bot === '0') { // no bot: the bubble only offers the WhatsApp / Messenger buttons
+        var show = function (on) { box.hidden = !on; fab0.setAttribute('aria-expanded', on ? 'true' : 'false'); root.classList.toggle('is-open', on); };
+        root.querySelectorAll('[data-chat-toggle]').forEach(function (b) { b.addEventListener('click', function () { show(box.hidden); }); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !box.hidden) { show(false); fab0.focus(); } });
+        return;
+    }
     var log = root.querySelector('[data-chat-log]');
     var form = root.querySelector('[data-chat-form]');
     var input = root.querySelector('[data-chat-input]');

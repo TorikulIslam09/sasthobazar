@@ -7,7 +7,8 @@ declare(strict_types=1);
  * The export and import use the same columns, so an exported file can be edited in Excel and imported back.
  *
  * Import rules
- *  - Row matching: `id` (existing product) -> update; else `sku` (+ vendor) of an existing product -> update; else -> new product.
+ *  - Row matching: `id` (existing product) -> update; else `sku` (+ vendor) -> update; else `slug` (web address) -> update;
+ *    else -> new product. An id that is not on this site (e.g. a file from another site) is ignored, not an error.
  *  - On UPDATE an empty cell means "keep the current value" - only filled cells change anything.
  *  - New products need: name_en, price, category. Status defaults to draft.
  *  - category / brand / vendor accept a slug, an id or the exact name. Missing brands can be created on the fly.
@@ -91,7 +92,7 @@ final class ProductCsv
     private array $errors = [];
     private array $warnings = [];
     /** soft fixes counted once for a summary (instead of one message per row) */
-    private array $fixes = ['no_price' => 0, 'type_guessed' => 0, 'slug_renamed' => 0];
+    private array $fixes = ['no_price' => 0, 'type_guessed' => 0, 'slug_renamed' => 0, 'id_ignored' => 0];
     /** categories to create: path key => ['name' => ..., 'parent' => parent path key | null, 'parent_id' => id | null] */
     private array $newCategories = [];
 
@@ -193,6 +194,9 @@ final class ProductCsv
         }
         if ($this->fixes['slug_renamed']) {
             $this->warnings[] = __('import_fix_slug', ['n' => num($this->fixes['slug_renamed'])]);
+        }
+        if ($this->fixes['id_ignored']) {
+            $this->warnings[] = __('import_fix_id', ['n' => num($this->fixes['id_ignored'])]);
         }
         $result['categories_created'] = array_values(array_map(static fn($c) => $c['name'], $this->newCategories));
         $result['warnings'] = $this->warnings;
@@ -441,11 +445,14 @@ final class ProductCsv
 
         // ---- match existing product ----
         $current = null;
-        if ($has('id')) {
-            if (!ctype_digit($r['id']) || !($current = Product::findLive((int) $r['id']))) {
-                $this->err($line, 'id', __('import_id_not_found', ['id' => $r['id']]));
-                return null;
-            }
+        $idMissing = false;
+        if ($has('id') && !(ctype_digit($r['id']) && ($current = Product::findLive((int) $r['id'])))) {
+            // id from another site / an old file: find the product by sku or web address instead, or add it as new
+            $current = null;
+            $idMissing = true;
+            $this->fixes['id_ignored']++;
+        }
+        if ($current) {
             if (isset($seenIds[$current['id']])) {
                 $this->err($line, 'id', __('import_dup_in_file', ['line' => num($seenIds[$current['id']])]));
                 return null;
@@ -465,7 +472,7 @@ final class ProductCsv
             }
         }
         // a transfer file has no ids: the same product on this site is found by its web address (slug)
-        if (!$current && !empty($o['match_slug']) && $has('slug')) {
+        if (!$current && (!empty($o['match_slug']) || $idMissing) && $has('slug')) {
             $current = Database::getInstance()->fetch('SELECT * FROM products WHERE slug = :s AND deleted_at IS NULL LIMIT 1', ['s' => mb_strtolower($r['slug'])]);
             if ($current) {
                 if (isset($seenIds[$current['id']])) {
@@ -637,7 +644,9 @@ final class ProductCsv
                 $data['brand_id'] = (int) $b['id'];
             } elseif (!empty($o['create_brands']) && mb_strlen($r['brand']) <= 150) {
                 $newBrand = mb_strtolower($r['brand']);
-                $newBrands[$newBrand] ??= $r['brand'];
+                // a slug such as "wow-skin-science" becomes the name "Wow Skin Science" (rename it later if needed)
+                $newBrands[$newBrand] ??= preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)+$|^[a-z0-9]+$/', $r['brand'])
+                    ? ucwords(str_replace('-', ' ', $r['brand'])) : $r['brand'];
             } else {
                 $this->err($line, 'brand', __('import_not_found', ['value' => $r['brand']]));
             }

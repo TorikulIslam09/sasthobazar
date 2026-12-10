@@ -9,7 +9,7 @@ $sectionHtml = static function (array $r) use ($wished): string {
 };
 // "Order by" channels: only the ones that are set up
 $phone = trim((string) setting('contact_phone', ''));
-$wa = preg_replace('/\D/', '', (string) setting('whatsapp_number', ''));
+$wa = wa_link((string) setting('whatsapp_number', ''));
 $messenger = trim((string) setting('messenger_url', ''));
 $messenger = preg_match('#^https://(m\.me|(www\.)?messenger\.com|(www\.)?facebook\.com)/[^\s<>"]+$#i', $messenger) ? $messenger : '';
 $channels = [];
@@ -20,7 +20,7 @@ if ($phone !== '') {
     $channels[] = ['tel:' . preg_replace('/[^\d+]/', '', $phone), 'bi-telephone', __('store_call'), 'call', false];
 }
 if ($wa !== '') {
-    $channels[] = ['https://wa.me/' . $wa, 'bi-whatsapp', 'WhatsApp', 'wa', true];
+    $channels[] = [$wa, 'bi-whatsapp', 'WhatsApp', 'wa', true];
 }
 if ($messenger !== '') {
     $channels[] = [$messenger, 'bi-messenger', 'Messenger', 'ms', true];

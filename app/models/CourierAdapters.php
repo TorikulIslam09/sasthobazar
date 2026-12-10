@@ -423,7 +423,7 @@ final class CourierPaperfly extends CourierBase
     protected function realCreate(array $p): array
     {
         $r = $this->http('POST', $this->base() . '/OrderPlacement', $this->headers(), [
-            'merOrderRef' => $p['invoice'], 'pickMerchantName' => setting('site_name', 'SasthoBazar'), 'pickMerchantAddress' => $p['pickup_address'],
+            'merOrderRef' => $p['invoice'], 'pickMerchantName' => ($p['pickup_name'] ?? '') ?: setting('site_name', 'SasthoBazar'), 'pickMerchantAddress' => $p['pickup_address'],
             'pickMerchantThana' => $this->cfg('pickup_thana'), 'pickMerchantDistrict' => $this->cfg('pickup_district', 'Dhaka'), 'pickupMerchantPhone' => $p['pickup_phone'],
             'productSizeWeight' => 'standard', 'productBrief' => $p['description'], 'packagePrice' => (string) $p['value'], 'max_weight' => (string) $p['weight_kg'],
             'deliveryOption' => 'regular', 'custname' => $p['recipient_name'], 'custaddress' => $p['address'], 'customerThana' => $p['upazila'],

@@ -80,6 +80,25 @@ $secret = static function (string $f, string $id) use ($val, $cls): string {
                 </div>
             </div>
 
+            <div class="card-header bg-white fw-semibold border-top"><i class="bi bi-chat-square-heart"></i> <?= e(__('aic_links_title')) ?></div>
+            <div class="card-body row g-3">
+                <div class="col-12 form-text mt-0"><?= e(__('aic_links_help')) ?></div>
+                <div class="col-md-6">
+                    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" name="chat_wa_button" value="1" id="cwb" <?= $val('chat_wa_button') ? 'checked' : '' ?>><label class="form-check-label fw-semibold" for="cwb"><i class="bi bi-whatsapp text-success"></i> <?= e(__('aic_wa_button')) ?></label></div>
+                    <label class="form-label mt-2" for="cwn"><?= e(__('aic_wa_number')) ?></label>
+                    <input class="<?= $cls('chat_wa_number') ?>" id="cwn" name="chat_wa_number" value="<?= e($val('chat_wa_number')) ?>" maxlength="20" inputmode="tel" placeholder="<?= e((string) setting('whatsapp_number', '01XXXXXXXXX')) ?>">
+                    <div class="form-text"><?= e(__('aic_wa_number_help')) ?></div>
+                    <?= $err('chat_wa_number') ?>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" name="chat_messenger_button" value="1" id="cmb" <?= $val('chat_messenger_button') ? 'checked' : '' ?>><label class="form-check-label fw-semibold" for="cmb"><i class="bi bi-messenger text-primary"></i> <?= e(__('aic_messenger_button')) ?></label></div>
+                    <label class="form-label mt-2" for="cmp"><?= e(__('aic_messenger_page')) ?></label>
+                    <input class="<?= $cls('chat_messenger_page') ?>" id="cmp" name="chat_messenger_page" value="<?= e($val('chat_messenger_page')) ?>" maxlength="200" placeholder="https://www.facebook.com/YourPage">
+                    <div class="form-text"><?= e(__('aic_messenger_help')) ?></div>
+                    <?= $err('chat_messenger_page') ?>
+                </div>
+            </div>
+
             <div class="card-header bg-white fw-semibold border-top"><i class="bi bi-whatsapp text-success"></i> <?= e(__('aic_wa_setup')) ?></div>
             <div class="card-body row g-3">
                 <div class="col-12">

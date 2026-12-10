@@ -26,7 +26,24 @@ $track = Shipment::trackingUrl($sh);
     <div class="col-lg-7">
         <div class="card border-0 shadow-sm mb-3">
             <div class="card-body small row g-2">
-                <div class="col-sm-6"><span class="text-muted d-block"><?= e(__('ship_from')) ?></span><?= e($sh['shop_name'] ?? __('app_name')) ?><br><?= e($sh['vendor_address'] ?? setting('store_pickup_address', '')) ?></div>
+                <?php $pick = Shipment::pickup($sh); ?>
+                <div class="col-sm-6"><span class="text-muted d-block"><?= e(__('pickup_point')) ?>
+                        <span class="badge text-bg-<?= $pick['from'] === 'main' ? 'primary' : 'success' ?>"><?= e(__('pickup_from_' . $pick['from'])) ?></span></span>
+                    <b><?= e($pick['name']) ?></b><br><?= e($pick['address'] ?: '—') ?>
+                    <?php if ($pick['phone'] !== ''): ?><br><i class="bi bi-telephone"></i> <a href="tel:<?= e($pick['phone']) ?>"><?= e($pick['phone']) ?></a><?php endif; ?>
+                    <?php if ($pick['email'] !== ''): ?><br><i class="bi bi-envelope"></i> <a href="mailto:<?= e($pick['email']) ?>"><?= e($pick['email']) ?></a><?php endif; ?>
+                    <?php if ($pick['address'] === ''): ?><div class="text-danger"><i class="bi bi-exclamation-triangle"></i> <?= e(__('pickup_no_address')) ?></div><?php endif; ?>
+                    <?php if (!empty($sh['vendor_id']) && can('shipments.edit') && in_array($sh['status'], ['pending', 'cancelled'], true) && $sh['delivery_option'] !== 'pickup'): ?>
+                        <form method="post" action="<?= e(url('admin/shipments/' . (int) $sh['id'] . '/pickup')) ?>" class="d-flex gap-1 mt-2"><?= csrf_field() ?>
+                            <select class="form-select form-select-sm" name="pickup_at" aria-label="<?= e(__('pickup_point')) ?>">
+                                <option value="" <?= empty($sh['pickup_at']) ? 'selected' : '' ?>><?= e(__('pickup_opt_default', ['place' => __('pickup_from_' . ($sh['vendor_pickup_at'] ?: 'seller'))])) ?></option>
+                                <option value="seller" <?= ($sh['pickup_at'] ?? '') === 'seller' ? 'selected' : '' ?>><?= e(__('pickup_opt_seller')) ?></option>
+                                <option value="main" <?= ($sh['pickup_at'] ?? '') === 'main' ? 'selected' : '' ?>><?= e(__('pickup_opt_main')) ?></option>
+                            </select>
+                            <button class="btn btn-sm btn-outline-primary text-nowrap"><?= e(__('save')) ?></button>
+                        </form>
+                    <?php endif; ?>
+                </div>
                 <div class="col-sm-6"><span class="text-muted d-block"><?= e(__('ship_to')) ?></span><b><?= e($sh['shipping_name']) ?></b> · <?= e($sh['shipping_phone']) ?><br><?= e($sh['shipping_address']) ?><br><?= e($area) ?></div>
                 <div class="col-sm-4"><span class="text-muted d-block"><?= e(__('zone')) ?></span><?= e(tr($sh['zone_name_bn'], $sh['zone_name']) ?: '—') ?></div>
                 <div class="col-sm-4"><span class="text-muted d-block"><?= e(__('weight')) ?></span><?= e(num((int) $sh['weight_grams'])) ?> g · <?= e(__('n_items', ['n' => num((int) $sh['items'])])) ?></div>

@@ -411,3 +411,19 @@ function csrf_field(): string { return CSRF::field(); }
 function csrf_token(): string { return CSRF::token(); }
 /** Permission check for views/controllers: can('products.edit') or can('a.view|b.view') */
 function can(string $permission): bool { return Auth::can($permission); }
+/** wa.me chat link for a phone number (01XXXXXXXXX → 8801XXXXXXXXX), '' when there is no number. */
+function wa_link(string $phone, string $text = ''): string
+{
+    $d = preg_replace('/\D/', '', bn_to_en_digits($phone)) ?? '';
+    if (strlen($d) < 8) {
+        return '';
+    }
+    $d = str_starts_with($d, '01') ? '88' . $d : $d;
+    return 'https://wa.me/' . $d . ($text !== '' ? '?text=' . rawurlencode($text) : '');
+}
+/** Facebook Messenger link (m.me) for the page saved in Settings → AI Chat, '' when not set. */
+function messenger_link(): string
+{
+    $p = (string) setting('chat_messenger_page', '');
+    return preg_match('/^[A-Za-z0-9.]{3,80}$/', $p) ? 'https://m.me/' . $p : '';
+}

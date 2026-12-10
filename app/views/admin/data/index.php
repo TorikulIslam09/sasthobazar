@@ -21,7 +21,7 @@ foreach ($sets as $key => $s) {
                     $own = $s['own'] ?? [];
                     $canEx = DataExchange::canExport($s);
                     $exUrl = isset($s['sql']) ? 'admin/data/' . $key . '/export' : ($own['export'] ?? null);
-                    $imUrl = isset($s['import']) ? 'admin/data/' . $key . '/import' : ($own['import'] ?? null);
+                    $imUrl = DataExchange::links($key)['import'] ?: null;
                     $canIm = $imUrl && can($s['module'] . '.create|' . $s['module'] . '.edit|' . $s['module'] . '.import'); ?>
                     <tr>
                         <td class="fw-semibold"><?= e(DataExchange::label($s)) ?></td>

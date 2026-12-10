@@ -401,6 +401,22 @@ $err = static fn(string $f) => isset($errors[$f]) ? '<div class="invalid-feedbac
                             <textarea class="form-control<?= isset($errors['comment']) ? ' is-invalid' : '' ?>" id="rvComment" name="comment" rows="3" maxlength="2000"><?= e(old('comment')) ?></textarea>
                             <?= $err('comment') ?>
                         </div>
+                        <?php if ($rvGuest): ?>
+                            <div class="sb-rv-acc mb-2">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="make_account" value="1" id="rvAcc" <?= old('make_account') ? 'checked' : '' ?>>
+                                    <label class="form-check-label fw-semibold" for="rvAcc"><?= e(__('rv_make_account')) ?></label>
+                                    <div class="form-text mt-0"><?= e(__('rv_make_account_why')) ?></div>
+                                </div>
+                                <div class="sb-rv-pass mt-2">
+                                    <label class="form-label" for="rvPass"><?= e(__('rv_choose_password')) ?> *</label>
+                                    <input class="form-control<?= isset($errors['password']) ? ' is-invalid' : '' ?>" id="rvPass" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password">
+                                    <?= $err('password') ?>
+                                    <div class="form-text"><?= e(__('rv_password_help')) ?></div>
+                                </div>
+                                <div class="small mt-1"><?= e(__('rv_have_account')) ?> <a href="<?= e(url('login')) ?>"><?= e(__('login')) ?></a></div>
+                            </div>
+                        <?php endif; ?>
                         <button class="btn btn-primary btn-sm"><i class="bi bi-send"></i> <?= e(__('submit_review')) ?></button>
                         <span class="small text-muted ms-2"><?= e(__('rv_checked_note')) ?></span>
                     </form>

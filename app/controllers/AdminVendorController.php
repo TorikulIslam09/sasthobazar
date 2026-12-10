@@ -258,6 +258,7 @@ class AdminVendorController extends Controller
             'email'                   => $email,
             'address'                 => trim((string) $in['pickup_address']),
             'pickup_phone'            => $nul('pickup_phone') ? Auth::normalizePhone((string) $in['pickup_phone']) : null,
+            'pickup_at'               => ($in['pickup_at'] ?? '') === 'main' ? 'main' : 'seller',
             'location_id'             => $this->locationOf($in),
             'trade_license_no'        => $nul('trade_license_no'),
             'drug_license_no'         => $nul('drug_license_no'),

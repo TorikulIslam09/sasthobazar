@@ -119,7 +119,7 @@ class DataExchange
             'reports'    => ['module' => 'reports', 'group' => 'money', 'label' => ['Reports (sales, products, sellers, stock ...)', 'রিপোর্ট (বিক্রয়, পণ্য, ভেন্ডর, স্টক ...)'], 'own' => ['page' => 'admin/reports']],
             'accounting' => ['module' => 'accounting', 'group' => 'money', 'label' => ['Accounting entries & ledgers', 'হিসাবের এন্ট্রি ও লেজার'], 'own' => ['page' => 'admin/accounting']],
             'fin_reports' => ['module' => 'fin_reports', 'group' => 'money', 'label' => ['Financial reports', 'আর্থিক রিপোর্ট'], 'own' => ['page' => 'admin/finance/reports']],
-            'expenses'   => ['module' => 'expenses', 'group' => 'money', 'label' => ['Business expenses', 'ব্যবসার খরচ'], 'url' => 'admin/finance/expenses',
+            'expenses'   => ['module' => 'expenses', 'group' => 'money', 'label' => ['Business expenses', 'ব্যবসার খরচ'], 'url' => 'admin/finance/expenses', 'own' => ['import' => 'admin/finance/expenses/import'],
                 'sql' => "SELECT e.entry_no, e.entry_date, c.name_en AS category, e.title, e.amount, e.status, e.payment_method, a.name AS account, e.paid_to, e.reference, e.description, e.notes, " . sprintf($u, 'e.created_by') . " AS created_by, e.created_at
                             FROM account_entries e LEFT JOIN account_categories c ON c.id = e.category_id LEFT JOIN fin_accounts a ON a.id = e.account_id
                            WHERE e.type = 'expense' AND e.deleted_at IS NULL ORDER BY e.entry_date DESC, e.id DESC"],
@@ -206,6 +206,34 @@ class DataExchange
     }
 
     /** The set whose list page is this admin path (for the export button on that page), with its key. */
+    /**
+     * Where a data set's import page lives: inside its own module (admin/coupons/import), else the data centre.
+     * @return array{import:string, template:string, export:string}
+     */
+    public static function links(string $key): array
+    {
+        $set = self::get($key) ?? [];
+        $own = $set['own'] ?? [];
+        $base = isset($set['url'], $set['import']) ? $set['url'] : 'admin/data/' . $key;
+        return [
+            'import'   => isset($set['import']) ? $base . '/import' : ($own['import'] ?? ''),
+            'template' => isset($set['import']) ? $base . ($base === 'admin/data/' . $key ? '/template' : '/import-template') : '',
+            'export'   => isset($set['sql']) ? 'admin/data/' . $key . '/export' : ($own['export'] ?? ''),
+        ];
+    }
+
+    /** Data sets whose import page sits inside their module: key => path under /admin (e.g. 'coupons'). */
+    public static function moduleImports(): array
+    {
+        $out = [];
+        foreach (self::sets() as $key => $set) {
+            if (isset($set['import'], $set['url']) && str_starts_with($set['url'], 'admin/')) {
+                $out[$key] = substr($set['url'], 6);
+            }
+        }
+        return $out;
+    }
+
     public static function forPath(string $path): ?array
     {
         foreach (self::sets() as $key => $set) {

@@ -27,12 +27,29 @@ class ReviewController extends Controller
             'title'   => 'max:200',
             'comment' => 'max:2000',
         ];
+        $makeAccount = $userId === 0 && !empty($in['make_account']);
         if ($userId === 0) {
             $rules = ['guest_name' => 'required|max:120', 'guest_phone' => 'required|phone', 'comment' => 'required|max:2000'] + $rules;
         }
+        if ($makeAccount) {
+            $rules['password'] = 'required|min:8|max:72';
+        }
         $errors = $this->validate($in, $rules);
+        if ($makeAccount && !isset($errors['guest_phone']) && User::phoneExists(Auth::normalizePhone((string) $in['guest_phone']))) {
+            $errors['guest_phone'] = __('rv_phone_has_account');
+        }
+        if ($makeAccount && !$errors) {
+            // same limit as the sign-up page: at most 5 new accounts per IP per hour
+            $rateKey = 'register|' . Helpers::clientIp();
+            if (RateLimiter::tooMany($rateKey, 5)) {
+                $errors['password'] = __('register_too_many', ['minutes' => num((int) ceil(RateLimiter::availableIn($rateKey) / 60))]);
+            } else {
+                RateLimiter::hit($rateKey, 3600);
+            }
+        }
         if ($errors) {
             $_SESSION['_errors'] = $errors;
+            unset($in['password']);
             Helpers::setOld($in);
             flash('error', __('form_has_errors'));
             redirect(Storefront::url($product) . '#writeReview');
@@ -44,6 +61,21 @@ class ReviewController extends Controller
             redirect($back);
         }
         RateLimiter::hit($key, 3600);
+
+        if ($makeAccount) {
+            // new customer account from the review form: log in, then the review is saved as theirs
+            $phone = Auth::normalizePhone((string) $in['guest_phone']);
+            $userId = User::createCustomer(trim((string) $in['guest_name']), $phone, null, (string) $in['password']);
+            Auth::audit('user.register', 'user', $userId, null, ['via' => 'review'], $userId);
+            Auth::login(User::find($userId));
+            Cart::mergeGuest($userId);
+            $linked = Guest::linkOrders(User::find($userId));
+            Guest::clear();
+            if ($linked > 0) {
+                flash('info', __('guest_orders_linked', ['n' => num($linked)]));
+            }
+            flash('success', __('registered'));
+        }
 
         $result = Review::submit(
             $userId,

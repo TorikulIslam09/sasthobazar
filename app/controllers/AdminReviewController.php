@@ -70,6 +70,48 @@ class AdminReviewController extends Controller
         back();
     }
 
+    /** Correct a review: stars, title, text, visitor name and the shop's reply. */
+    public function update(string $id): void
+    {
+        $r = $this->db->fetch('SELECT id, product_id, user_id FROM reviews WHERE id = :id', ['id' => (int) $id]);
+        if (!$r) {
+            $this->notFound();
+        }
+        $in = [
+            'rating'       => (int) ($_POST['rating'] ?? 0),
+            'title'        => trim(Helpers::str('title')),
+            'comment'      => trim(Helpers::str('comment')),
+            'vendor_reply' => trim(Helpers::str('vendor_reply')),
+        ];
+        $errors = $this->validate($in, ['title' => 'max:200', 'comment' => 'max:3000', 'vendor_reply' => 'max:2000']);
+        if ($in['rating'] < 1 || $in['rating'] > 5) {
+            $errors['rating'] = __('rating');
+        }
+        $set = ['rating' => $in['rating'], 'title' => $in['title'] !== '' ? $in['title'] : null, 'comment' => $in['comment'] !== '' ? $in['comment'] : null,
+                'vendor_reply' => $in['vendor_reply'] !== '' ? $in['vendor_reply'] : null];
+        if ($r['user_id'] === null) { // visitor review: the name shown on the site can be corrected too
+            $name = trim(Helpers::str('guest_name'));
+            if ($name === '' || mb_strlen($name) > 120) {
+                $errors['guest_name'] = __('rv_your_name');
+            }
+            $set['guest_name'] = $name;
+        }
+        if ($errors) {
+            flash('error', implode(' · ', array_unique($errors)));
+            back();
+        }
+        $old = $this->db->fetch('SELECT rating, title, comment, vendor_reply, guest_name FROM reviews WHERE id = :id', ['id' => (int) $id]);
+        if ($set['vendor_reply'] !== null && $set['vendor_reply'] !== ($old['vendor_reply'] ?? null)) {
+            $set['replied_at'] = date('Y-m-d H:i:s');
+        }
+        $set['updated_at'] = date('Y-m-d H:i:s');
+        $this->db->update('reviews', $set, 'id = :id', ['id' => (int) $id]);
+        Review::recalculate((int) $r['product_id']);
+        Audit::log('reviews.update', 'reviews', (int) $id, $old, array_intersect_key($set, $old));
+        flash('success', __('rv_edit_saved'));
+        back();
+    }
+
     public function settings(): void
     {
         $v = !empty($_POST['review_auto_approve']) ? '1' : '0';

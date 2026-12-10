@@ -304,6 +304,16 @@ final class PageLayout
                 'limit'  => self::f('number', [3, 20, 9], ['when' => ['cards_from' => ['featured', 'discounted', 'newest', 'popular']]]),
                 'ratio'  => self::f('select', ['3x4', '1x1', '4x3', '2x3']),
             ] + $carousel(false) + $title() + self::common(false)],
+            'banner_3d' => ['bi-badge-3d', 'media', [
+                'slides'     => self::f('repeater', ['image' => 'image', 'image_mobile' => 'image', 'video' => 'text',
+                                                     'title_bn' => 'text', 'title_en' => 'text', 'text_bn' => 'textarea', 'text_en' => 'textarea',
+                                                     'button_bn' => 'text', 'button_en' => 'text', 'link' => 'link']),
+                'effect'     => self::f('select', ['cube', 'coverflow', 'flip', 'fade', 'slide']),
+                'height'     => self::f('select', ['md', 'sm', 'lg', 'xl']),
+                'align'      => self::f('select', ['left', 'center', 'right']),
+                'shade'      => self::f('select', ['dark', 'light', 'none'], ['tab' => 'style']),
+                'text_color' => self::f('select', ['light', 'dark'], ['tab' => 'style']),
+            ] + $carousel(true) + self::common(false)],
             'promo_slider' => ['bi-megaphone', 'media', [
                 'items'      => self::f('repeater', $promoCard, ['def' => $promoDefs]),
                 'per_view'   => self::f('select', ['2', '1', '3']),
@@ -1204,6 +1214,24 @@ final class PageLayout
                 $items = array_values(array_filter((array) ($set['slides'] ?? []), static fn($i) => is_array($i)
                     && (!empty($i['image']) || trim(($i['title_bn'] ?? '') . ($i['title_en'] ?? '') . ($i['text_bn'] ?? '') . ($i['text_en'] ?? '')) !== '')));
                 return $items ?: false;
+            case 'banner_3d':
+                // [image, image_mobile, video (embed URL or file), kind (yt|vimeo|file|''), title, text, button, href]
+                $t = Section::textFn([]);
+                $slides = [];
+                foreach ((array) ($set['slides'] ?? []) as $s) {
+                    if (!is_array($s)) {
+                        continue;
+                    }
+                    [$video, $kind] = self::bannerVideo((string) ($s['video'] ?? ''));
+                    if (empty($s['image']) && $video === '') {
+                        continue;
+                    }
+                    $slides[] = ['image' => !empty($s['image']) ? PageLayout::img((string) $s['image']) : '',
+                                 'image_mobile' => !empty($s['image_mobile']) ? PageLayout::img((string) $s['image_mobile']) : '',
+                                 'video' => $video, 'kind' => $kind, 'title' => $t('title', $s), 'text' => $t('text', $s), 'button' => $t('button', $s),
+                                 'href' => !empty($s['link']) ? Menu::href((string) $s['link']) : null];
+                }
+                return $slides ?: false;
             case 'promo_slider':
             case 'promo_section':
                 $items = array_values(array_filter((array) ($set['items'] ?? []), static fn($i) => is_array($i)
@@ -1257,6 +1285,29 @@ final class PageLayout
     public static function img(string $p): string
     {
         return str_starts_with($p, 'https://') ? $p : url($p);
+    }
+
+    /**
+     * Video for a banner slide: [src, kind]. YouTube / Vimeo links become a muted, looping embed;
+     * an .mp4 / .webm / .ogg file (https link or a path on this site) plays in a <video>. Anything else: ['', ''].
+     */
+    public static function bannerVideo(string $v): array
+    {
+        $v = trim($v);
+        if ($v === '') {
+            return ['', ''];
+        }
+        if ($emb = Section::videoEmbed($v)) {
+            if (str_contains($emb, 'youtube')) {
+                $id = substr($emb, strrpos($emb, '/') + 1);
+                return [$emb . '?autoplay=1&mute=1&loop=1&playlist=' . $id . '&controls=0&playsinline=1&rel=0&modestbranding=1', 'yt'];
+            }
+            return [$emb . '?autoplay=1&muted=1&loop=1&background=1', 'vimeo'];
+        }
+        if (preg_match('#^(https://[^\s"\'<>]+|/?[A-Za-z0-9_\-/.]+)\.(mp4|webm|ogg)(\?[^\s"\'<>]*)?$#i', $v) && !str_contains($v, '..')) {
+            return [str_starts_with($v, 'https://') ? $v : url(ltrim($v, '/')), 'file'];
+        }
+        return ['', ''];
     }
 
     /* ======================================================================

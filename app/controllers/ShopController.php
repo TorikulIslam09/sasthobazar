@@ -177,6 +177,28 @@ class ShopController extends Controller
             $f['vendor_ids'] = [(int) $ctx['row']['id']];
         }
 
+        // seller page tabs: all / offers / recently sold / most ordered / every ordered product
+        $tabs = [];
+        $tab = '';
+        if ($ctx && $ctx['type'] === 'seller') {
+            $defs = [
+                'all'     => [[], null],
+                'offers'  => [['discounted' => true], 'discount'],
+                'recent'  => [['sold_days' => 30], 'last_sold'],
+                'top'     => [['ordered' => true], 'most_ordered'],
+                'ordered' => [['ordered' => true], 'last_sold'],
+            ];
+            $tab = array_key_exists(Helpers::str('tab'), $defs) ? Helpers::str('tab') : 'all';
+            $scope = ['vendor_ids' => $f['vendor_ids']];
+            foreach ($defs as $k => [$extra, $tabSort]) {
+                $tabs[$k] = Storefront::count($scope + $extra);
+            }
+            $f = $defs[$tab][0] + $f;
+            if ($defs[$tab][1] && !array_key_exists(Helpers::str('sort'), Storefront::SORTS)) {
+                $sort = $defs[$tab][1];
+            }
+        }
+
         $total = Storefront::count($f);
         $pager = new Paginator($total, Storefront::PER_PAGE);
         $products = $total > 0 ? Storefront::cards($f, $sort, Storefront::PER_PAGE, $pager->offset()) : [];
@@ -233,6 +255,8 @@ class ShopController extends Controller
             'formFacet'   => Storefront::formFacet($f),
             'subCats'     => ($ctx['type'] ?? '') === 'section' ? $this->sectionSubCats($ctx['row']) : [],
             'vendorFacet' => $vendorFacet,
+            'tabs'        => $tabs,
+            'tab'         => $tab,
             'priceRange'  => Storefront::priceRange($f),
             'catNav'      => $this->categoryNav($category),
             'crumbs'      => $category ? $this->categoryCrumbs((int) $category['id']) : [],

@@ -91,6 +91,7 @@ final class Courier
             return (string) self::db()->fetchColumn('SELECT name_en FROM locations WHERE id = :id', ['id' => $id]);
         };
         $items = self::db()->fetchAll("SELECT product_name, variant_name, quantity FROM order_items WHERE split_id = :s AND status <> 'cancelled'", ['s' => (int) $sh['split_id']]);
+        $pick = Shipment::pickup($sh);
         $desc = implode(', ', array_map(static fn($i) => $i['product_name'] . ($i['variant_name'] ? ' ' . $i['variant_name'] : '') . ' x' . $i['quantity'], $items));
         return [
             'shipment_id'     => (int) $sh['id'],
@@ -109,8 +110,9 @@ final class Courier
             'description'     => mb_substr($desc, 0, 250),
             'note'            => mb_substr((string) ($sh['customer_note'] ?? ''), 0, 200),
             'express'         => $sh['delivery_option'] === 'express',
-            'pickup_address'  => (string) ($sh['vendor_address'] ?? setting('store_pickup_address', '')),
-            'pickup_phone'    => (string) ($sh['pickup_phone'] ?: ($sh['vendor_phone'] ?? setting('contact_phone', ''))),
+            'pickup_address'  => $pick['address'],
+            'pickup_phone'    => $pick['phone'],
+            'pickup_name'     => $pick['name'],
             'shipping_fee'    => (float) $sh['shipping_fee'],
             'rider'           => $rider,
         ];

@@ -79,7 +79,8 @@ final class Shipment
             'SELECT sh.*, o.order_no, o.status AS order_status, o.payment_method, o.shipping_name, o.shipping_phone, o.shipping_address,
                     o.postcode, o.district_id, o.upazila_id, o.division_id, o.customer_note, o.placed_at,
                     s.sub_order_no, s.status AS split_status, s.vendor_id, s.grand_total AS split_total,
-                    v.shop_name, v.address AS vendor_address, v.pickup_phone, v.phone AS vendor_phone,
+                    v.shop_name, v.address AS vendor_address, v.pickup_phone, v.phone AS vendor_phone, v.email AS vendor_email, v.location_id AS vendor_location_id,
+                    v.pickup_at AS vendor_pickup_at,
                     c.name AS courier_name, c.code AS courier_code, c.tracking_url_template,
                     z.name AS zone_name, z.name_bn AS zone_name_bn,
                     (SELECT COALESCE(SUM(quantity), 0) FROM order_items WHERE split_id = sh.split_id AND status <> \'cancelled\') AS items
@@ -92,6 +93,50 @@ final class Shipment
               WHERE sh.id = :id',
             ['id' => $id]
         );
+    }
+
+    /**
+     * Where the courier collects this parcel: ['from' => seller|main, 'chosen' => bool (admin picked it for this parcel),
+     * 'name', 'address', 'phone', 'email']. Default = the seller's own pickup address; the company's main address
+     * when the seller's setting or the admin says so, and always for the company's own products.
+     */
+    public static function pickup(array $sh): array
+    {
+        $hasSeller = !empty($sh['vendor_id']) && !empty($sh['shop_name']);
+        $from = $sh['pickup_at'] ?? null ?: ($sh['vendor_pickup_at'] ?? 'seller');
+        if (!$hasSeller) {
+            $from = 'main';
+        }
+        if ($from === 'main') {
+            return ['from' => 'main', 'chosen' => !empty($sh['pickup_at']), 'name' => (string) setting('site_name', __('app_name')),
+                    'address' => (string) (setting('store_pickup_address', '') ?: setting('contact_address', '')),
+                    'phone' => (string) setting('contact_phone', ''), 'email' => (string) setting('contact_email', '')];
+        }
+        $area = '';
+        if (!empty($sh['vendor_location_id'])) {
+            $chain = VendorAccount::locationChain((int) $sh['vendor_location_id']);
+            $area = implode(', ', array_filter(array_unique([$chain['upazila']['name_en'] ?? '', $chain['district']['name_en'] ?? '']), static fn($n) => $n !== '' && stripos((string) $sh['vendor_address'], $n) === false));
+        }
+        return ['from' => 'seller', 'chosen' => !empty($sh['pickup_at']), 'name' => (string) $sh['shop_name'],
+                'address' => trim((string) $sh['vendor_address'] . ($area !== '' ? ', ' . $area : ''), ', '),
+                'phone' => (string) ($sh['pickup_phone'] ?: ($sh['vendor_phone'] ?? '')), 'email' => (string) ($sh['vendor_email'] ?? '')];
+    }
+
+    /** Admin picks the pickup point of a parcel that is not with a courier yet ($at = seller | main | '' = seller's setting). */
+    public static function setPickup(int $id, string $at, int $by): void
+    {
+        $sh = self::detail($id);
+        if (!$sh) {
+            throw new OrderException(__('fin_not_found'));
+        }
+        if (!in_array($sh['status'], ['pending', 'cancelled'], true)) {
+            throw new OrderException(__('pickup_locked'));
+        }
+        $val = in_array($at, ['seller', 'main'], true) ? $at : null;
+        self::db()->update('shipments', ['pickup_at' => $val, 'updated_at' => date('Y-m-d H:i:s')], 'id = :id', ['id' => $id]);
+        $p = self::pickup(['pickup_at' => $val] + $sh);
+        self::event($id, $sh['status'], __('pickup_changed', ['place' => $p['name'] . ' - ' . $p['address']]), 'staff', null, $by);
+        Audit::log('shipment.pickup', 'shipments', $id, ['pickup_at' => $sh['pickup_at']], ['pickup_at' => $val]);
     }
 
     public static function trackingUrl(array $sh): ?string

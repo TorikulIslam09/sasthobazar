@@ -58,6 +58,7 @@ $canMod = can('reviews.moderate');
                         <td><span class="badge text-bg-<?= ['pending' => 'warning', 'approved' => 'success', 'rejected' => 'secondary'][$r['status']] ?>"><?= e(__('rv_' . $r['status'])) ?></span></td>
                         <td class="text-end text-nowrap">
                             <?php if ($canMod): ?>
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-rv-edit="<?= e(json_encode(['id' => $id, 'rating' => (int) $r['rating'], 'title' => (string) $r['title'], 'comment' => (string) $r['comment'], 'reply' => (string) $r['vendor_reply'], 'guest' => $r['user_id'] === null ? (string) $r['guest_name'] : null], JSON_UNESCAPED_UNICODE)) ?>" title="<?= e(__('edit')) ?>" aria-label="<?= e(__('edit')) ?>"><i class="bi bi-pencil"></i></button>
                                 <?php if ($r['status'] !== 'approved'): ?><button class="btn btn-sm btn-outline-success" name="action" value="approve" onclick="this.form.querySelectorAll('[name=&quot;ids[]&quot;]').forEach(c => c.checked = c.value === '<?= $id ?>')" title="<?= e(__('approve')) ?>"><i class="bi bi-check2"></i></button><?php endif; ?>
                                 <?php if ($r['status'] !== 'rejected'): ?><button class="btn btn-sm btn-outline-warning" name="action" value="reject" onclick="this.form.querySelectorAll('[name=&quot;ids[]&quot;]').forEach(c => c.checked = c.value === '<?= $id ?>')" title="<?= e(__('reject')) ?>"><i class="bi bi-x"></i></button><?php endif; ?>
                             <?php endif; ?>
@@ -70,3 +71,32 @@ $canMod = can('reviews.moderate');
     </div>
 </form>
 <div class="mt-3"><?= $pager->links() ?></div>
+<?php if ($canMod): ?>
+<div class="modal fade" id="rvEdit" tabindex="-1" aria-labelledby="rvEditT" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable"><form class="modal-content" method="post" id="rvEditForm" data-base="<?= e(url('admin/reviews')) ?>">
+        <?= csrf_field() ?>
+        <div class="modal-header"><h2 class="modal-title fs-6" id="rvEditT"><i class="bi bi-pencil"></i> <?= e(__('rv_edit_title')) ?></h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?= e(__('close')) ?>"></button></div>
+        <div class="modal-body">
+            <div class="mb-3" id="rvEGuest"><label class="form-label" for="rvEName"><?= e(__('rv_your_name')) ?></label><input class="form-control" name="guest_name" id="rvEName" maxlength="120"></div>
+            <div class="mb-3"><label class="form-label" for="rvERating"><?= e(__('rating')) ?></label>
+                <select class="form-select" name="rating" id="rvERating"><?php for ($i = 5; $i >= 1; $i--): ?><option value="<?= $i ?>"><?= str_repeat('★', $i) ?> (<?= num($i) ?>)</option><?php endfor; ?></select></div>
+            <div class="mb-3"><label class="form-label" for="rvETitle"><?= e(__('title')) ?></label><input class="form-control" name="title" id="rvETitle" maxlength="200"></div>
+            <div class="mb-3"><label class="form-label" for="rvEComment"><?= e(__('review')) ?></label><textarea class="form-control" name="comment" id="rvEComment" rows="4" maxlength="3000"></textarea></div>
+            <div><label class="form-label" for="rvEReply"><?= e(__('rv_reply_label')) ?></label><textarea class="form-control" name="vendor_reply" id="rvEReply" rows="3" maxlength="2000"></textarea></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal"><?= e(__('cancel')) ?></button><button class="btn btn-brand"><i class="bi bi-check2"></i> <?= e(__('save')) ?></button></div>
+    </form></div>
+</div>
+<script>
+document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-rv-edit]');
+    if (!b) { return; }
+    var d = JSON.parse(b.getAttribute('data-rv-edit')), f = document.getElementById('rvEditForm');
+    f.action = f.getAttribute('data-base') + '/' + d.id + '/update';
+    f.rating.value = String(d.rating); f.title.value = d.title; f.comment.value = d.comment; f.vendor_reply.value = d.reply;
+    document.getElementById('rvEGuest').hidden = d.guest === null;
+    f.guest_name.disabled = d.guest === null; f.guest_name.value = d.guest || '';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('rvEdit')).show();
+});
+</script>
+<?php endif; ?>

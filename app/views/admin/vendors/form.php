@@ -86,6 +86,14 @@ $action = $isNew ? url('admin/vendors/create') : url('admin/vendors/' . (int) $v
                         </div>
                         <?= $field('pickup_address', __('pickup_address'), 'col-md-8', ['req' => true, 'max' => 255]) ?>
                         <?= $field('pickup_phone', __('pickup_phone'), 'col-md-4', ['max' => 20]) ?>
+                        <div class="col-md-8">
+                            <label class="form-label small" for="vf_pat"><?= e(__('pickup_default_label')) ?></label>
+                            <select class="form-select" id="vf_pat" name="pickup_at">
+                                <option value="seller" <?= $val('pickup_at') !== 'main' ? 'selected' : '' ?>><?= e(__('pickup_opt_seller')) ?></option>
+                                <option value="main" <?= $val('pickup_at') === 'main' ? 'selected' : '' ?>><?= e(__('pickup_opt_main')) ?></option>
+                            </select>
+                            <div class="form-text"><?= e(__('pickup_default_help')) ?></div>
+                        </div>
                     </div>
                 </div>
             </div>

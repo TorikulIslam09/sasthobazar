@@ -1229,6 +1229,21 @@
                 });
             } else if (mode === 'fade') {
                 items.forEach(function (it, i) { it.classList.toggle('is-active', i === cur); it.setAttribute('aria-hidden', i === cur ? 'false' : 'true'); });
+            } else if (mode === 'cube' || mode === 'flip') { // banner 3D: faces of a turning cube / cards flipping over
+                box.style.setProperty('--cw', box.clientWidth + 'px');
+                items.forEach(function (it, i) {
+                    var d = i - cur;
+                    if (d > n / 2) { d -= n; } else if (d < -n / 2) { d += n; }
+                    if (n === 2 && d !== 0) { d = -dir; }
+                    var a = Math.abs(d), s = d < 0 ? -1 : 1;
+                    it.style.transform = a === 0 ? 'rotateY(0deg)' : 'rotateY(' + (s * (mode === 'cube' ? 90 : 180)) + 'deg)';
+                    it.style.opacity = a > 1 ? '0' : '1';
+                    it.style.visibility = a > 1 ? 'hidden' : '';
+                    it.style.zIndex = a === 0 ? '2' : '1';
+                    it.classList.toggle('is-active', a === 0);
+                    it.setAttribute('aria-hidden', a === 0 ? 'false' : 'true');
+                    it.querySelectorAll('a, button').forEach(function (b) { b.tabIndex = a === 0 ? 0 : -1; });
+                });
             } else { // cover: cards fan out to both sides in 3D
                 var narrow = box.clientWidth < 576;
                 items.forEach(function (it, i) {
@@ -1245,6 +1260,18 @@
                     it.setAttribute('aria-hidden', a === 0 ? 'false' : 'true');
                 });
             }
+            items.forEach(function (it) {
+                var on = it.classList.contains('is-active');
+                it.querySelectorAll('[data-pbv]').forEach(function (v) {
+                    if (v.tagName === 'VIDEO') {
+                        if (on) { v.preload = 'auto'; var p = v.play(); if (p && p.catch) { p.catch(function () {}); } } else { v.pause(); }
+                    } else if (on && !reduce) {
+                        if (v.getAttribute('src') !== v.getAttribute('data-src')) { v.setAttribute('src', v.getAttribute('data-src')); }
+                    } else if (v.hasAttribute('src')) {
+                        v.removeAttribute('src'); v.src = 'about:blank';
+                    }
+                });
+            });
             if (dotsBox) {
                 Array.prototype.forEach.call(dotsBox.children, function (d, i) {
                     d.classList.toggle('on', i === cur);
@@ -1252,9 +1279,11 @@
                 });
             }
         };
+        var dir = 1;
         var go = function (i) {
             var max = last();
-            if (mode === 'cover') { cur = (i + n) % n; }
+            dir = i < cur ? -1 : 1;
+            if (mode === 'cover' || mode === 'cube' || mode === 'flip') { cur = (i + n) % n; }
             else { cur = i > max ? 0 : (i < 0 ? max : i); }
             layout();
         };

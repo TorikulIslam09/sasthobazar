@@ -35,6 +35,52 @@ class FinExpenseController extends FinanceBaseController
         ], 'admin');
     }
 
+    /** CSV import of expenses (same columns as the export). */
+    public function importForm(): void
+    {
+        $this->importView(null, ['dry_run' => true, 'approve' => false]);
+    }
+
+    public function import(): void
+    {
+        $o = [
+            'dry_run' => Helpers::str('dry_run') === '1',
+            'approve' => Helpers::str('approve') === '1' && can('expenses.approve'),
+            'by'      => (int) Auth::id(),
+        ];
+        $files = Upload::files('file');
+        $error = $files ? DataExchange::validateUpload($files[0]) : __('import_choose_file');
+        if ($error) {
+            $this->importView(['fatal' => $error], $o);
+            return;
+        }
+        $res = ExpenseImport::run($files[0]['tmp_name'], $o);
+        if (empty($res['fatal']) && !$res['errors'] && !$o['dry_run'] && $res['created']) {
+            Audit::log('finance.expense_import', 'account_entries', null, null, ['file' => mb_substr((string) $files[0]['name'], 0, 100), 'created' => $res['created'], 'approved' => $o['approve']]);
+        }
+        $this->importView($res, $o);
+    }
+
+    public function importTemplate(): void
+    {
+        $cat = Expense::categories()[0]['name_en'] ?? 'Rent';
+        $acc = FinLedger::accounts(true)[0]['name'] ?? 'Cash in Hand';
+        Helpers::csvDownload('expenses-import-template.csv', ExpenseImport::COLUMNS, [
+            [date('Y-m-d'), $cat, 'Shop rent - ' . date('F'), '15000', 'cash', $acc, 'Landlord', '', '', ''],
+        ]);
+    }
+
+    private function importView(?array $result, array $o): void
+    {
+        $this->view('admin/finance/expense_import', [
+            'title'      => __('exi_title'),
+            'result'     => $result,
+            'o'          => $o,
+            'categories' => Expense::categories(),
+            'accounts'   => FinLedger::accounts(true),
+        ], 'admin');
+    }
+
     public function create(): void
     {
         $cash = $this->db->fetchColumn("SELECT id FROM fin_accounts WHERE type = 'cash' AND is_active = 1 ORDER BY id LIMIT 1");

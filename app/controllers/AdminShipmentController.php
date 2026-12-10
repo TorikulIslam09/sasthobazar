@@ -98,6 +98,18 @@ class AdminShipmentController extends Controller
         ], 'admin');
     }
 
+    /** Pickup point of one parcel: the seller's address or the company's main address. */
+    public function pickup(string $id): void
+    {
+        try {
+            Shipment::setPickup((int) $id, Helpers::str('pickup_at'), (int) Auth::id());
+            flash('success', __('pickup_saved'));
+        } catch (OrderException $e) {
+            flash('error', $e->getMessage());
+        }
+        redirect('admin/shipments/' . (int) $id);
+    }
+
     public function book(string $id): void
     {
         try {

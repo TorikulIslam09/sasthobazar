@@ -67,7 +67,7 @@ if (isset($f['rx'])) {
 if (!empty($f['product_type'])) {
     $chips[] = [ProductType::label($f['product_type']), $link(['ptype' => null])];
 }
-if (!empty($f['discounted']) && $ctxType !== 'section') {
+if (!empty($f['discounted']) && $ctxType !== 'section' && ($tab ?? '') !== 'offers') {
     $chips[] = [__('on_sale_only'), $link(['deal' => null])];
 }
 if ($f['min_off'] !== '') {
@@ -115,6 +115,16 @@ if ($f['in_stock']) {
         </div>
     </div>
 <?php endif; ?>
+<?php if (!empty($tabs)):
+    $tabIcons = ['all' => 'bi-grid', 'offers' => 'bi-percent', 'recent' => 'bi-clock-history', 'top' => 'bi-fire', 'ordered' => 'bi-bag-check']; ?>
+    <nav class="sb-seller-tabs" aria-label="<?= e(__('seller_tabs')) ?>">
+        <?php foreach ($tabs as $k => $n): ?>
+            <a href="<?= e($link(['tab' => $k === 'all' ? null : $k, 'sort' => null])) ?>" class="<?= $tab === $k ? 'on' : '' ?>"<?= $tab === $k ? ' aria-current="page"' : '' ?>>
+                <i class="bi <?= $tabIcons[$k] ?>" aria-hidden="true"></i> <?= e(__('seller_tab_' . $k)) ?> <small><?= e(num($n)) ?></small>
+            </a>
+        <?php endforeach; ?>
+    </nav>
+<?php endif; ?>
 
 <?php if ($ctxType === 'section'): ?>
     <!-- Single section view: heading, removable section chip (back to all sections), sub-category chips -->
@@ -150,6 +160,7 @@ if ($f['in_stock']) {
             <form method="get" action="<?= e($path) ?>" id="filterForm">
                 <?php if ($q !== ''): ?><input type="hidden" name="q" value="<?= e($q) ?>"><?php endif; ?>
                 <input type="hidden" name="sort" value="<?= e($sort) ?>">
+                <?php if (!empty($tab) && $tab !== 'all'): ?><input type="hidden" name="tab" value="<?= e($tab) ?>"><?php endif; ?>
                 <?php if (isset($f['rx'])): ?><input type="hidden" name="rx" value="<?= (int) $f['rx'] ?>"><?php endif; ?>
                 <?php if (!empty($f['product_type'])): ?><input type="hidden" name="ptype" value="<?= e($f['product_type']) ?>"><?php endif; ?>
                 <div class="sb-fhead">
